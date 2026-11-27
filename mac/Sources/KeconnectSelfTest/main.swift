@@ -56,4 +56,13 @@ do {
     cek(friendlyServerError("[server] INFO: Device: POCO") == nil, "log INFO tidak ditampilkan")
 }
 
+// --- Annex-B → AVCC ---
+do {
+    let annexB = Data([0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x65, 4, 5, 6])
+    let units = annexBUnits(annexB)
+    cek(units == [Data([0x67, 1, 2]), Data([0x68, 3]), Data([0x65, 4, 5, 6])], "annex-b: pisah SPS, PPS, frame")
+    cek(avcc([Data([0x65, 4, 5])]) == Data([0, 0, 0, 3, 0x65, 4, 5]), "avcc: awalan panjang 4 byte")
+    cek(annexBUnits(Data()).isEmpty, "annex-b: data kosong")
+}
+
 exit(gagal == 0 ? 0 : 1)

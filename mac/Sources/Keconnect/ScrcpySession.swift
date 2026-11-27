@@ -7,11 +7,14 @@ import KeconnectCore
 final class ScrcpySession: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var running = false
+    let renderer = VideoRenderer()
+    var onVideoSize: ((Int, Int) -> Void)?
+    var onStop: (() -> Void)?
 
     private let adb: ADBService
     private let serial: String
     private let scid = String(format: "%08x", UInt32.random(in: 0..<0x7fff_ffff))
-    private let queue = DispatchQueue(label: "com.keconnect.scrcpy")
+    private let queue = DispatchQueue(label: "com.keconnect.scrcpy", qos: .userInteractive)
     private var listener: NWListener?
     private var connections: [NWConnection] = []
     private var server: Process?
@@ -76,6 +79,7 @@ final class ScrcpySession: ObservableObject {
         Task { [adb, serial, scid] in _ = await adb.run(["-s", serial, "reverse", "--remove", "localabstract:scrcpy_\(scid)"]) }
         if status.hasPrefix("Terhubung") || status.hasPrefix("Menunggu") { status = "" }
         log.info("Sesi mirroring dihentikan")
+        onStop?()
     }
 
     private func fail(_ message: String) {
@@ -120,8 +124,13 @@ final class ScrcpySession: ObservableObject {
         connection.start(queue: queue)
         if connections.count == 1 {
             var parser = VideoStreamParser()
+            let renderer = renderer
             receive(connection) { [weak self] data in
                 let events = parser.feed(data)
+                // Dekode langsung di antrean socket, bukan di main thread, agar video tetap mulus.
+                for case .packet(let config, _, _, let payload) in events {
+                    renderer.enqueue(config: config, data: payload)
+                }
                 DispatchQueue.main.async { self?.handle(events) }
             }
         }
@@ -144,7 +153,7 @@ final class ScrcpySession: ObservableObject {
             switch event {
             case .deviceName(let name): log.info("Perangkat: \(name, privacy: .public)")
             case .codec(let id): codec = VideoCodecID.name(id)
-            case .session(let w, let h): size = "\(w)×\(h)"; tick()
+            case .session(let w, let h): size = "\(w)×\(h)"; onVideoSize?(w, h); tick()
             case .packet(let config, _, _, _): if !config { framesThisSecond += 1 }
             }
         }

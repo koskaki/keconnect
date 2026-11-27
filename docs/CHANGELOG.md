@@ -28,3 +28,10 @@ Catatan setiap part yang sudah selesai dan dites.
 - `build-mac.sh` membundel scrcpy-server dan versinya.
 - PRD §10 + Part 13: aturan privasi (tanpa internet, listener hanya 127.0.0.1, token rahasia untuk port 27200).
 - Dites: Poco M6 Pro, 15–55 fps saat layar digeser.
+
+## Part 05 — Layar HP tampil di Mac (27 November 2026)
+- `VideoRenderer`: Annex-B → AVCC, format dari SPS/PPS, tampil lewat `AVSampleBufferDisplayLayer` (decoder hardware).
+- `MirrorWindow`: jendela berjudul nama HP, rasio sesuai layar HP dan terkunci saat di-resize.
+- Menu "Tampilkan Layar HP" / "Tutup Layar HP"; menutup jendela menghentikan sesi.
+- Dekode video di antrean socket (bukan main thread) agar mulus.
+- Dites: buka-tutup berkali-kali tanpa macet.

@@ -49,7 +49,7 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | 02 | Aplikasi menu bar pertama | Mac | ✅ |
 | 03 | Deteksi HP otomatis | Mac | ✅ |
 | 04 | Menyalakan mesin mirroring | Mac + HP | ✅ |
-| 05 | Layar HP tampil di Mac | Mac | ⬜ |
+| 05 | Layar HP tampil di Mac | Mac | ✅ |
 | 06 | Kontrol mouse & trackpad | Mac | ⬜ |
 | 07 | Keyboard, pintasan & rotasi | Mac | ⬜ |
 | 08 | Suara HP di Mac | Mac | ⬜ |

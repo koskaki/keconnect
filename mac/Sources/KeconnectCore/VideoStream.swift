@@ -86,3 +86,38 @@ public func friendlyServerError(_ line: String) -> String? {
     }
     return nil
 }
+
+/// Memecah data H.264 Annex-B (dipisah start code 00 00 01 / 00 00 00 01) menjadi NAL unit tanpa start code.
+public func annexBUnits(_ data: Data) -> [Data] {
+    let b = [UInt8](data)
+    var units: [Data] = []
+    var start = -1
+    var i = 0
+    func close(_ end: Int) {
+        var end = end
+        if end > start, b[end - 1] == 0 { end -= 1 }  // nol pertama milik start code 4 byte
+        if start >= 0, end > start { units.append(Data(b[start..<end])) }
+    }
+    while i + 2 < b.count {
+        if b[i] == 0, b[i + 1] == 0, b[i + 2] == 1 {
+            close(i)
+            i += 3
+            start = i
+        } else {
+            i += 1
+        }
+    }
+    if start >= 0, start < b.count { units.append(Data(b[start...])) }
+    return units
+}
+
+/// Format AVCC yang dibutuhkan decoder Apple: tiap NAL unit diawali panjangnya (4 byte big-endian).
+public func avcc(_ units: [Data]) -> Data {
+    var out = Data()
+    for unit in units {
+        let n = UInt32(unit.count)
+        out += [UInt8(n >> 24), UInt8(n >> 16 & 0xff), UInt8(n >> 8 & 0xff), UInt8(n & 0xff)]
+        out += unit
+    }
+    return out
+}
