@@ -51,8 +51,8 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | 04 | Menyalakan mesin mirroring | Mac + HP | ✅ |
 | 05 | Layar HP tampil di Mac | Mac | ✅ |
 | 06 | Kontrol mouse & trackpad | Mac | ✅ |
-| 07 | Keyboard, pintasan & rotasi | Mac | 🟨 |
-| 08 | Suara HP di Mac | Mac | ⬜ |
+| 07 | Keyboard, pintasan & rotasi | Mac | ✅ |
+| 08 | Suara HP di Mac | Mac | 🟨 |
 | 09 | Clipboard dua arah otomatis | Mac | ⬜ |
 | 10 | Wireless otomatis & sambung ulang | Mac | ⬜ |
 | 11 | Baterai, status & pengaturan | Mac | ⬜ |

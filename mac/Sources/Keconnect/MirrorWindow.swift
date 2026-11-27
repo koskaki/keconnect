@@ -25,6 +25,7 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
         window.center()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(input)  // ketikan keyboard langsung ke HP
     }
 
     /// Ukuran layar HP (piksel video) diketahui: kunci rasio, dan pertama kali sesuaikan agar pas di layar Mac.

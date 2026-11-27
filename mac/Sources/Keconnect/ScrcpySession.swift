@@ -92,8 +92,10 @@ final class ScrcpySession: ObservableObject {
         guard !size.isEmpty else { return }
         let fps = Int((Double(framesThisSecond) / max(Date().timeIntervalSince(lastTick), 1)).rounded())
         lastTick = Date()
-        status = "Terhubung: \(size), \(codec), \(fps) fps diterima"
-        log.info("\(self.status, privacy: .public)")
+        log.info("Terhubung: \(self.size, privacy: .public), \(self.codec, privacy: .public), \(fps) fps diterima")
+        // fps hanya di log: mengubah teks menu tiap detik membuat menu digambar ulang dan submenu tertutup sendiri.
+        let text = "Terhubung: \(size), \(codec)"
+        if status != text { status = text }
         framesThisSecond = 0
     }
 

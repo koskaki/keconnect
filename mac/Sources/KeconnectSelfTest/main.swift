@@ -82,6 +82,11 @@ do {
 
     cek(ControlMessage.backOrScreenOn(action: 1) == Data([4, 1]), "control: Back")
     cek(ControlMessage.keycode(action: 0, ControlMessage.keycodeHome) == Data([0, 0, 0, 0, 0, 3] + Array(repeating: 0, count: 8)), "control: Home 14 byte")
+    cek(ControlMessage.text("Hai é") == Data([1, 0, 0, 0, 6]) + Data("Hai é".utf8), "control: teks UTF-8 dengan panjang")
+    cek(ControlMessage.text(String(repeating: "é", count: 200)).count == 1 + 4 + 300, "control: teks dipotong 300 byte utuh")
+    cek(ControlMessage.keycode(action: 0, 67, repeat: 1)[9] == 1, "control: keycode repeat")
+    cek(ControlMessage.displayPower(on: false) == Data([10, 0]), "control: layar mati")
+    cek(ControlMessage.androidKeycode(macKeyCode: 36) == 66 && ControlMessage.androidKeycode(macKeyCode: 0) == nil, "keyboard: Enter → 66, huruf a bukan keycode")
 }
 
 exit(gagal == 0 ? 0 : 1)

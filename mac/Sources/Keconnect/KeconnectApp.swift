@@ -32,6 +32,13 @@ struct KeconnectApp: App {
                 Text(status)
             }
             Divider()
+            Menu("Pintasan keyboard") {
+                ForEach(InputView.shortcuts, id: \.key) { s in
+                    Text("⌘\(s.key.uppercased())  \(s.label)")
+                }
+                Text("Klik kanan  Kembali (Back)")
+                Text("Klik tengah  Beranda (Home)")
+            }
             Button("Tentang Keconnect") {
                 NSApp.activate(ignoringOtherApps: true)
                 NSApp.orderFrontStandardAboutPanel()

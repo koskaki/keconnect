@@ -41,3 +41,11 @@ Catatan setiap part yang sudah selesai dan dites.
 - `InputView`: klik → tap, klik-geser → swipe, scroll trackpad → scroll (0,1 takik per poin, seperti scrcpy), klik kanan → Back, klik tengah → Home. Koordinat dipetakan ke ukuran video.
 - Socket memakai TCP_NODELAY agar pesan sentuh/scroll tidak ditahan.
 - Dites: klik dan scroll bekerja; scroll sempat terasa agak lag (sudah dipasang TCP_NODELAY, perlu dicek ulang).
+
+## Part 07 — Keyboard, pintasan & rotasi (27 November 2026)
+- `ControlMessage`: inject text (maks 300 byte, dipotong utuh per huruf), keycode dengan repeat, panel notifikasi, layar HP mati/nyala, putar layar. Dites di `KeconnectSelfTest`.
+- `InputView`: huruf/simbol → teks; Enter, Backspace, Delete, panah, Tab, Esc, Home/End, PgUp/PgDn → keycode.
+- Pintasan ⌘B Back, ⌘H Home, ⌘S Recent, ⌘N notifikasi, ⌘O layar HP mati/nyala, ⌘R putar. Ditangkap sebelum macOS (⌘H tidak menyembunyikan aplikasi).
+- Menu "Pintasan keyboard". Jendela ikut berputar (sudah dari Part 05).
+- Perbaikan: fps tidak lagi ditampilkan di menu (hanya di log) agar menu tidak digambar ulang tiap detik dan submenu tidak tertutup sendiri.
+- Belum didukung: huruf lewat dead key/IME.
