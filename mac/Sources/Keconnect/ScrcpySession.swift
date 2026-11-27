@@ -3,6 +3,7 @@ import Network
 import KeconnectCore
 
 /// Satu sesi scrcpy-server di HP: push server, tunnel `adb reverse`, jalankan, terima socket video, audio (opsional), control.
+/// `video: false` = mode latar tanpa jendela: hanya socket control, untuk clipboard bersama.
 @MainActor
 final class ScrcpySession: ObservableObject {
     @Published private(set) var status = ""
@@ -11,11 +12,13 @@ final class ScrcpySession: ObservableObject {
     private let player = AudioPlayer()
     var onVideoSize: ((Int, Int) -> Void)?
     var onStop: (() -> Void)?
+    var onClipboard: ((String) -> Void)?
 
     let adb: ADBService
     let serial: String
     /// Suara dialirkan ke Mac. Mode bawaan scrcpy membisukan speaker HP selama sesi berjalan.
     let audio: Bool
+    let video: Bool
     private let scid = String(format: "%08x", UInt32.random(in: 0..<0x7fff_ffff))
     private let queue = DispatchQueue(label: "com.keconnect.scrcpy", qos: .userInteractive)
     private var listener: NWListener?
@@ -29,10 +32,11 @@ final class ScrcpySession: ObservableObject {
     private var lastTick = Date()
     private var volumeRaised = false
 
-    init(adb: ADBService, serial: String, audio: Bool) {
+    init(adb: ADBService, serial: String, audio: Bool, video: Bool = true) {
         self.adb = adb
         self.serial = serial
-        self.audio = audio
+        self.audio = audio && video
+        self.video = video
     }
 
     func start() async {
@@ -54,8 +58,10 @@ final class ScrcpySession: ObservableObject {
 
         server = adb.spawn(["-s", serial, "shell",
             "CLASSPATH=/data/local/tmp/scrcpy-server.jar", "app_process", "/", "com.genymobile.scrcpy.Server", version,
-            "scid=\(scid)", "log_level=info", "video_codec=h264", "audio=\(audio)", "audio_codec=aac", "control=true",
-            "max_size=1920", "video_bit_rate=8000000", "max_fps=60", "clipboard_autosync=true"],
+            "scid=\(scid)", "log_level=info", "control=true", "clipboard_autosync=true"]
+            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac", "max_size=1920", "video_bit_rate=8000000", "max_fps=60"]
+                     // Latar: tanpa layar/suara, tanpa nama perangkat di socket control, dan jangan menyalakan layar HP.
+                     : ["video=false", "audio=false", "send_device_meta=false", "power_on=false"]),
             onLine: { [weak self] line in
                 log.info("server: \(line, privacy: .public)")
                 guard let message = friendlyServerError(line) else { return }
@@ -65,6 +71,7 @@ final class ScrcpySession: ObservableObject {
                 DispatchQueue.main.async { self?.stop() }
             })
         if server == nil { return fail("Gagal menjalankan mesin mirroring.") }
+        guard video else { return }
         status = "Menunggu layar HP…"
 
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -105,7 +112,7 @@ final class ScrcpySession: ObservableObject {
         framesThisSecond = 0
     }
 
-    /// Mac yang listen (127.0.0.1, port acak). Server di HP menyambung: socket pertama video, kedua control.
+    /// Mac yang listen (127.0.0.1, port acak). Server di HP menyambung: video, audio, lalu control.
     private func listen() async -> UInt16? {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true  // kirim pesan sentuh/scroll kecil seketika, jangan ditahan (Nagle) → tidak ngelag
@@ -129,13 +136,19 @@ final class ScrcpySession: ObservableObject {
         }
     }
 
-    /// Urutan socket dari HP: video → audio (bila aktif) → control.
-    private var controlIndex: Int { audio ? 2 : 1 }
+    /// Urutan socket dari HP: video → audio → control (yang nonaktif dilewati).
+    private var controlIndex: Int { (video ? 1 : 0) + (audio ? 1 : 0) }
 
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
         connection.start(queue: queue)
-        if connections.count == 2 && audio {
+        if connections.count - 1 == controlIndex {
+            var parser = DeviceMessageParser()
+            receive(connection) { [weak self] data in
+                let texts = parser.feed(data)
+                if !texts.isEmpty { DispatchQueue.main.async { texts.forEach { self?.onClipboard?($0) } } }
+            }
+        } else if connections.count == 2 && audio {
             var parser = VideoStreamParser(deviceName: false)
             let player = player
             // Socket audio boleh tertutup sendiri (HP tidak mendukung suara) tanpa menghentikan mirroring.
@@ -149,8 +162,7 @@ final class ScrcpySession: ObservableObject {
                     }
                 }
             }
-        }
-        if connections.count == 1 {
+        } else if connections.count == 1 {
             var parser = VideoStreamParser()
             let renderer = renderer
             receive(connection) { [weak self] data in

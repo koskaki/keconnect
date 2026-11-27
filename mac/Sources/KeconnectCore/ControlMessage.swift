@@ -49,6 +49,21 @@ public enum ControlMessage {
         return d + bytes
     }
 
+    /// Tipe 9: isi clipboard HP (tanpa menempel, tanpa minta balasan). Server membatasi 256 KB − 14 byte.
+    public static func setClipboard(_ string: String) -> Data {
+        var bytes = Data()
+        for ch in string {
+            let b = Data(String(ch).utf8)
+            if bytes.count + b.count > (1 << 18) - 14 { break }
+            bytes += b
+        }
+        var d = Data([9])
+        d.be(UInt64(0))      // sequence 0 = tidak perlu ack
+        d.append(0)          // paste = false
+        d.be(UInt32(bytes.count))
+        return d + bytes
+    }
+
     /// Tipe 5: buka panel notifikasi. Tipe 11: putar layar HP.
     public static let expandNotifications = Data([5]), rotate = Data([11])
 

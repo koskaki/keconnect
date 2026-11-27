@@ -6,11 +6,17 @@ let log = Logger(subsystem: "com.keconnect.mac", category: "app")
 
 @main
 struct KeconnectApp: App {
-    @StateObject private var devices = DeviceManager()
-    @StateObject private var mirror = MirrorController()
+    @StateObject private var devices: DeviceManager
+    @StateObject private var mirror: MirrorController
     @AppStorage(MirrorController.audioKey) private var audio = true
+    @AppStorage(ClipboardSync.key) private var clipboard = true
 
-    init() { log.info("Keconnect dimulai") }
+    init() {
+        log.info("Keconnect dimulai")
+        let devices = DeviceManager()
+        _devices = StateObject(wrappedValue: devices)
+        _mirror = StateObject(wrappedValue: MirrorController(devices: devices))
+    }
 
     var body: some Scene {
         MenuBarExtra("Keconnect", systemImage: "smartphone") {
@@ -31,6 +37,8 @@ struct KeconnectApp: App {
             }
             Toggle("Suara HP di Mac", isOn: $audio)
                 .onChange(of: audio) { mirror.restart() }
+            Toggle("Clipboard bersama", isOn: $clipboard)
+                .onChange(of: clipboard) { mirror.updateBackground() }
             if let status = mirror.session?.status, !status.isEmpty {
                 Text(status)
             }
@@ -53,16 +61,58 @@ struct KeconnectApp: App {
 }
 
 /// Satu sesi mirroring + jendelanya. Menutup jendela menghentikan sesi, sesi berhenti menutup jendela.
+/// Saat jendela tertutup dan HP tersambung, sesi latar (tanpa layar) menjaga clipboard bersama tetap jalan.
 @MainActor
 final class MirrorController: ObservableObject {
     @Published private(set) var session: ScrcpySession?
     private var window: MirrorWindow?
     private var forward: Any?
+    private let devices: DeviceManager
+    private let clipboard = ClipboardSync()
+    private var background: ScrcpySession?
+    private var phonesWatch: Any?
 
     static let audioKey = "phoneAudio"
 
+    init(devices: DeviceManager) {
+        self.devices = devices
+        clipboard.send = { [weak self] data in (self?.session?.running == true ? self?.session : self?.background)?.send(data) }
+        // $phones memberi nilai baru sebelum properti berubah → tunda satu putaran.
+        phonesWatch = devices.$phones.sink { [weak self] _ in DispatchQueue.main.async { self?.updateBackground() } }
+    }
+
+    /// Nyalakan/matikan sesi latar sesuai keadaan: HP tersambung, jendela tertutup, clipboard bersama aktif.
+    func updateBackground() {
+        let phone = devices.phones.first { $0.state == "device" }
+        let enabled = UserDefaults.standard.object(forKey: ClipboardSync.key) as? Bool ?? true
+        guard let phone, enabled, session?.running != true else {
+            stopBackground()
+            return
+        }
+        // Cukup cek ada/tidaknya: `running` baru true setelah Task start() berjalan, jadi tidak bisa dipakai di sini.
+        if let background, background.serial == phone.serial { return }
+        stopBackground()
+        let bg = ScrcpySession(adb: devices.adb, serial: phone.serial, audio: false, video: false)
+        bg.onClipboard = { [weak self] in self?.clipboard.received($0) }
+        // Berhenti sendiri (HP dicabut, server error) → coba lagi sebentar lagi bila keadaan masih cocok.
+        bg.onStop = { [weak self, weak bg] in
+            if self?.background === bg { self?.background = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.updateBackground() }
+        }
+        background = bg
+        log.info("Sesi latar clipboard dimulai")
+        Task { await bg.start() }
+    }
+
+    private func stopBackground() {
+        background?.onStop = nil
+        background?.stop()
+        background = nil
+    }
+
     func toggle(adb: ADBService, serial: String, title: String) {
         if let session, session.running { session.stop(); return }
+        stopBackground()  // satu server scrcpy saja: sesi mirror juga membawa clipboard
         let window = MirrorWindow(title: title)
         window.onClose = { [weak self] in self?.session?.stop() }
         window.input.send = { [weak self] data in self?.session?.send(data) }
@@ -83,7 +133,11 @@ final class MirrorController: ObservableObject {
         let audio = UserDefaults.standard.object(forKey: Self.audioKey) as? Bool ?? true
         let session = ScrcpySession(adb: adb, serial: serial, audio: audio)
         window.show(session.renderer.layer)
-        session.onStop = { [weak window] in window?.close() }
+        session.onClipboard = { [weak self] in self?.clipboard.received($0) }
+        session.onStop = { [weak self, weak window] in
+            window?.close()
+            self?.updateBackground()
+        }
         session.onVideoSize = { [weak window] w, h in window?.fit(width: w, height: h) }
         forward = session.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         self.session = session

@@ -57,3 +57,10 @@ Catatan setiap part yang sudah selesai dan dites.
 - Toggle menu "Suara HP di Mac" (tersimpan). Mengubahnya saat mirror terbuka menjalankan ulang sesi di jendela yang sama, karena mode `output` scrcpy membisukan speaker HP.
 - Suara pelan: penyebabnya volume musik HP untuk jalur `remote_submix` hanya 5/15. Kini dinaikkan penuh otomatis lewat tombol volume (`cmd media_session volume --set` diabaikan HP Xiaomi). Penguat software (dicoba 3×/5×) dihapus.
 - Dites: suara keluar dan toggle bekerja. Perbaikan volume penuh belum didengar pengguna.
+
+## Part 09 — Clipboard dua arah otomatis (27 November 2026)
+- `KeconnectCore`: `ControlMessage.setClipboard` dan `DeviceMessageParser` (clipboard dari HP; ack & UHID dilewati). Dites.
+- `ClipboardSync`: HP→Mac ke `NSPasteboard`; Mac→HP dengan memantau `changeCount` tiap 0,3 dtk. Anti memantul dengan mengingat teks terakhir. Teks "concealed" (pengelola sandi) tidak dikirim.
+- Mode latar: saat HP tersambung dan jendela tertutup, sesi `video=false audio=false send_device_meta=false power_on=false` (layar HP tidak dinyalakan). Mulai ulang otomatis 3 dtk bila berhenti.
+- Toggle menu "Clipboard bersama".
+- Dites: dua arah berhasil.

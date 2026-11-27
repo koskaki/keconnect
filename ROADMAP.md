@@ -53,8 +53,8 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | 06 | Kontrol mouse & trackpad | Mac | ✅ |
 | 07 | Keyboard, pintasan & rotasi | Mac | ✅ |
 | 08 | Suara HP di Mac | Mac | ✅ |
-| 09 | Clipboard dua arah otomatis | Mac | 🟨 |
-| 10 | Wireless otomatis & sambung ulang | Mac | ⬜ |
+| 09 | Clipboard dua arah otomatis | Mac | ✅ |
+| 10 | Wireless otomatis & sambung ulang | Mac | 🟨 |
 | 11 | Baterai, status & pengaturan | Mac | ⬜ |
 | 12 | Kirim file Mac → HP | Mac | ⬜ |
 | 13 | Aplikasi Android pendamping (kerangka) | Android + Mac | ⬜ |

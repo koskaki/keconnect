@@ -102,4 +102,15 @@ do {
     cek(ControlMessage.androidKeycode(macKeyCode: 36) == 66 && ControlMessage.androidKeycode(macKeyCode: 0) == nil, "keyboard: Enter → 66, huruf a bukan keycode")
 }
 
+// --- clipboard ---
+do {
+    cek(ControlMessage.setClipboard("hé") == Data([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]) + Data("hé".utf8), "clipboard: set ke HP")
+    var p = DeviceMessageParser()
+    let msg = Data([1, 0, 0, 0, 0, 0, 0, 0, 7]) + Data([2, 0, 1, 0, 2, 9, 9]) + Data([0, 0, 0, 0, 4]) + Data("Halo".utf8)
+    var texts: [String] = []
+    for byte in msg { texts += p.feed(Data([byte])) }  // datang satu per satu byte
+    cek(texts == ["Halo"], "clipboard: teks dari HP, ack & UHID dilewati")
+    cek(p.feed(Data([0, 0, 0, 0, 0, 0, 0, 0, 0, 2]) + Data("é".utf8)) == ["", "é"], "clipboard: teks kosong & UTF-8")
+}
+
 exit(gagal == 0 ? 0 : 1)
