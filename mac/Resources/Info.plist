@@ -13,6 +13,7 @@
     <key>CFBundleDevelopmentRegion</key><string>id</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>Keconnect menyambung ke HP kamu lewat Wi-Fi rumah agar tetap jalan tanpa kabel.</string>
     <key>NSHumanReadableCopyright</key><string>Aplikasi pribadi. Memuat scrcpy-server (Apache 2.0).</string>
 </dict>
 </plist>

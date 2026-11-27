@@ -64,3 +64,15 @@ Catatan setiap part yang sudah selesai dan dites.
 - Mode latar: saat HP tersambung dan jendela tertutup, sesi `video=false audio=false send_device_meta=false power_on=false` (layar HP tidak dinyalakan). Mulai ulang otomatis 3 dtk bila berhenti.
 - Toggle menu "Clipboard bersama".
 - Dites: dua arah berhasil.
+
+## Part 10 — Wireless otomatis & sambung ulang (27 November 2026)
+- `DeviceManager`: HP via USB → simpan IP Wi-Fi (`wifiAddress(fromIPRoute:)`, dites) di `UserDefaults` dan `adb tcpip 5555` bila belum. USB + Wi-Fi sekaligus → Wi-Fi diputus (pakai USB).
+- Tanpa HP → `adb connect` dengan jeda 2, 4, 8 … 30 dtk; langsung dicoba saat Mac bangun atau jaringan berubah. Entri "offline" diputus dulu. Pesan "HP restart — colok kabel sekali…" bila ditolak.
+- Setelah connect, nomor seri dicocokkan; perangkat lain di IP yang sama diputus.
+- Jendela mirror tidak ditutup saat sambungan putus: "Menyambung ulang…" sampai 30 dtk, lalu lanjut di jalur USB/Wi-Fi yang tersedia. Sesi latar clipboard ikut pindah.
+- Wi-Fi: video 1600 px / 4 Mbps (USB 1920 px / 8 Mbps).
+- Izin Jaringan Lokal: `NSLocalNetworkUsageDescription`; adb server kini selalu dinyalakan Keconnect (`kill-server` saat mulai) karena izin mengikuti siapa yang menyalakan server.
+- Perbaikan: sesi tidak lagi dimulai dua kali (`running` diset sebelum kerja async; sesi lama dihentikan); server scrcpy sisa di HP dibersihkan (`pkill`) sebelum sesi baru.
+- Perbaikan Part 08: tombol volume naik dihapus (menaikkan volume speaker/dering bila tak ada suara); diganti `cmd audio set-device-volume 3 <maks> 32768` (khusus remote_submix). Pembatas jeda suara kini memakai jam AudioQueue (maks 0,5 dtk), bukan jumlah antrean yang membuang separuh suara saat lewat Wi-Fi.
+- Alat tes: `open -a Keconnect --args --mirror` membuka layar HP otomatis.
+- Dites: kabel dicabut/colok, sleep, suara. Wi-Fi dengan sinyal lemah (-72 dBm, 11n) masih patah-patah.

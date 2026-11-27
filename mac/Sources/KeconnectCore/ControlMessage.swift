@@ -3,7 +3,7 @@ import Foundation
 /// Pesan ke socket control scrcpy v5.0.1 (lihat app/src/control_msg.c). Semua big-endian.
 public enum ControlMessage {
     public static let actionDown: UInt8 = 0, actionUp: UInt8 = 1, actionMove: UInt8 = 2
-    public static let keycodeHome: Int32 = 3, keycodeAppSwitch: Int32 = 187, keycodeVolumeUp: Int32 = 24
+    public static let keycodeHome: Int32 = 3, keycodeAppSwitch: Int32 = 187
     static let pointerFinger = UInt64(bitPattern: -2)  // SC_POINTER_ID_GENERIC_FINGER: disuntik sebagai jari
 
     /// Tipe 2: sentuhan jari. `width/height` harus sama dengan ukuran video saat ini, kalau tidak server mengabaikannya.

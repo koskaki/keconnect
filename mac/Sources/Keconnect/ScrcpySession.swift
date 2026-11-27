@@ -8,6 +8,8 @@ import KeconnectCore
 final class ScrcpySession: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var running = false
+    /// Sesi berhenti karena sambungan ke HP putus (kabel dicabut, Wi-Fi hilang), bukan karena ditutup.
+    private(set) var lostConnection = false
     let renderer = VideoRenderer()
     private let player = AudioPlayer()
     var onVideoSize: ((Int, Int) -> Void)?
@@ -30,7 +32,6 @@ final class ScrcpySession: ObservableObject {
     private var codec = ""
     private var framesThisSecond = 0
     private var lastTick = Date()
-    private var volumeRaised = false
 
     init(adb: ADBService, serial: String, audio: Bool, video: Bool = true) {
         self.adb = adb
@@ -39,17 +40,32 @@ final class ScrcpySession: ObservableObject {
         self.video = video
     }
 
-    func start() async {
+    /// Mulai sesi. `running` langsung true (sebelum kerja async), agar pemanggil yang datang bersamaan
+    /// tidak ikut memulai sesi kedua: dua server di HP = video dobel (lag) dan saling berebut suara.
+    func start() {
         running = true
+        Task { await run() }
+    }
+
+    private func run() async {
         status = "Menyiapkan…"
         guard let jar = Bundle.main.path(forResource: "scrcpy-server", ofType: nil),
               let version = try? String(contentsOfFile: Bundle.main.path(forResource: "scrcpy-version", ofType: nil) ?? "", encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         else { return fail("File scrcpy-server tidak ada di dalam aplikasi. Jalankan ./scripts/fetch-deps.sh lalu build ulang.") }
 
+        // Keconnect hanya menjalankan satu sesi sekaligus. Server sisa (Mac sleep, Wi-Fi putus, aplikasi ditutup paksa)
+        // bisa tetap hidup di HP dan merebut suara/layar → bersihkan dulu. CleanUp milik scrcpy dibiarkan agar setelan HP pulih.
+        _ = await adb.run(["-s", serial, "shell", "pkill -f com.genymobile.scrcpy.Server"])
         guard await adb.run(["-s", serial, "push", jar, "/data/local/tmp/scrcpy-server.jar"]).ok
         else { return fail("Gagal mengirim mesin mirroring ke HP. Cek kabel.") }
 
+        if audio {
+            // Selama suara dialirkan, volume musik HP berlaku untuk jalur ke Mac (remote_submix, 0x8000) dan bawaannya
+            // rendah → suara pelan. Set jalur itu saja ke maksimal; volume speaker HP tidak berubah. Gagal = diabaikan.
+            _ = await adb.run(["-s", serial, "shell",
+                "cmd audio set-device-volume 3 $(cmd audio get-max-volume 3 | grep -oE '[0-9]+$') 32768"])
+        }
         guard let port = await listen() else { return fail("Gagal membuka koneksi di Mac.") }
         // shortcut: tanpa fallback `adb forward`; tambahkan bila ada HP yang menolak reverse.
         guard await adb.run(["-s", serial, "reverse", "localabstract:scrcpy_\(scid)", "tcp:\(port)"]).ok
@@ -59,7 +75,10 @@ final class ScrcpySession: ObservableObject {
         server = adb.spawn(["-s", serial, "shell",
             "CLASSPATH=/data/local/tmp/scrcpy-server.jar", "app_process", "/", "com.genymobile.scrcpy.Server", version,
             "scid=\(scid)", "log_level=info", "control=true", "clipboard_autosync=true"]
-            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac", "max_size=1920", "video_bit_rate=8000000", "max_fps=60"]
+            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac", "max_fps=60"]
+                     // Wi-Fi: video lebih ringan. Video dan suara lewat satu jalur adb; video besar menahan paket suara.
+                     + (DeviceEntry(serial: serial, state: "").isWireless
+                        ? ["max_size=1600", "video_bit_rate=4000000"] : ["max_size=1920", "video_bit_rate=8000000"])
                      // Latar: tanpa layar/suara, tanpa nama perangkat di socket control, dan jangan menyalakan layar HP.
                      : ["video=false", "audio=false", "send_device_meta=false", "power_on=false"]),
             onLine: { [weak self] line in
@@ -68,7 +87,7 @@ final class ScrcpySession: ObservableObject {
                 DispatchQueue.main.async { self?.status = message }
             },
             onExit: { [weak self] in
-                DispatchQueue.main.async { self?.stop() }
+                DispatchQueue.main.async { self?.connectionLost() }
             })
         if server == nil { return fail("Gagal menjalankan mesin mirroring.") }
         guard video else { return }
@@ -93,6 +112,11 @@ final class ScrcpySession: ObservableObject {
         if status.hasPrefix("Terhubung") || status.hasPrefix("Menunggu") { status = "" }
         log.info("Sesi mirroring dihentikan")
         onStop?()
+    }
+
+    private func connectionLost() {
+        if running { lostConnection = true }
+        stop()
     }
 
     private func fail(_ message: String) {
@@ -186,22 +210,10 @@ final class ScrcpySession: ObservableObject {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
             if let data, !data.isEmpty { onData(data) }
             if isComplete || error != nil {
-                if stopOnClose { DispatchQueue.main.async { self?.stop() } }
+                if stopOnClose { DispatchQueue.main.async { self?.connectionLost() } }
                 return
             }
             self?.receive(connection, stopOnClose: stopOnClose, onData: onData)
-        }
-    }
-
-    /// Selama suara dialirkan, volume musik HP berlaku untuk jalur ke Mac (terpisah dari volume speaker HP)
-    /// dan bawaannya rendah (5/15) → suara pelan. Naikkan penuh lewat tombol volume
-    /// (`cmd media_session volume --set` diabaikan HP Xiaomi). Volume speaker HP tidak berubah.
-    private func raiseMirrorVolume() {
-        guard audio, !volumeRaised else { return }  // saat session pertama, semua socket sudah tersambung
-        volumeRaised = true
-        for _ in 0..<15 {
-            send(ControlMessage.keycode(action: ControlMessage.actionDown, ControlMessage.keycodeVolumeUp))
-            send(ControlMessage.keycode(action: ControlMessage.actionUp, ControlMessage.keycodeVolumeUp))
         }
     }
 
@@ -210,7 +222,7 @@ final class ScrcpySession: ObservableObject {
             switch event {
             case .deviceName(let name): log.info("Perangkat: \(name, privacy: .public)")
             case .codec(let id): codec = VideoCodecID.name(id)
-            case .session(let w, let h): size = "\(w)×\(h)"; onVideoSize?(w, h); tick(); raiseMirrorVolume()
+            case .session(let w, let h): size = "\(w)×\(h)"; onVideoSize?(w, h); tick()
             case .packet(let config, _, _, _): if !config { framesThisSecond += 1 }
             }
         }

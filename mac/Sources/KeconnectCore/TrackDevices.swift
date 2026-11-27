@@ -38,3 +38,12 @@ public struct TrackDevicesParser {
         }
     }
 }
+
+/// IP Wi-Fi HP dari output `ip route` (baris `wlan…` dengan `src <ip>`). Data seluler (ccmni/rmnet) diabaikan.
+public func wifiAddress(fromIPRoute output: String) -> String? {
+    for line in output.split(separator: "\n") where line.contains(" dev wlan") {
+        let words = line.split(separator: " ")
+        if let i = words.firstIndex(of: "src"), i + 1 < words.count { return String(words[i + 1]) }
+    }
+    return nil
+}

@@ -47,6 +47,9 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
         sized = true
     }
 
+    /// Keterangan kecil di bawah judul, mis. "Menyambung ulang…". Kosong = hilang.
+    func setStatus(_ text: String) { window.subtitle = text }
+
     func close() {
         guard !closed else { return }
         window.close()

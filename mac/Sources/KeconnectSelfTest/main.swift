@@ -113,4 +113,11 @@ do {
     cek(p.feed(Data([0, 0, 0, 0, 0, 0, 0, 0, 0, 2]) + Data("é".utf8)) == ["", "é"], "clipboard: teks kosong & UTF-8")
 }
 
+// --- wireless ---
+do {
+    let route = "10.0.0.0/8 dev ccmni1 proto kernel scope link src 10.29.202.248 \n192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.9\n"
+    cek(wifiAddress(fromIPRoute: route) == "192.168.1.9", "wireless: IP Wi-Fi, bukan data seluler")
+    cek(wifiAddress(fromIPRoute: "10.0.0.0/8 dev ccmni1 proto kernel scope link src 10.2.3.4\n") == nil, "wireless: tanpa Wi-Fi")
+}
+
 exit(gagal == 0 ? 0 : 1)

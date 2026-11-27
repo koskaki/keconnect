@@ -11,9 +11,13 @@ final class AudioPlayer: @unchecked Sendable {  // aman: dipakai dari satu antre
     private var free: [AudioQueueBufferRef] = []
     private var queued = 0
     private var started = false
+    /// Posisi akhir suara yang sudah diantrekan, dalam sampel di jam pemutar.
+    private var scheduledEnd: Double = 0
 
-    // 1 paket AAC = 1024 sampel ≈ 21 ms. Mulai setelah 3 paket (≈64 ms); buang paket bila antre > 7 (≈150 ms) agar tetap sinkron.
-    private let startAfter = 3, maxQueued = 7
+    // 1 paket AAC = 1024 sampel ≈ 21 ms. Mulai setelah 3 paket (≈64 ms).
+    // Lewat Wi-Fi paket datang menggumpal (sampai ±1 dtk sekaligus), jadi yang dibatasi adalah jeda nyata menurut jam
+    // pemutar, bukan jumlah antrean (AudioQueue mengembalikan buffer begitu didekode, bukan saat diputar).
+    private let startAfter = 3, maxLatency: Double = 0.5 * 48000
 
     func enqueue(config: Bool, data: Data) {
         if config {
@@ -21,8 +25,15 @@ final class AudioPlayer: @unchecked Sendable {  // aman: dipakai dari satu antre
             return
         }
         guard let queue, !data.isEmpty else { return }
+        if started {
+            var time = AudioTimeStamp()
+            if AudioQueueGetCurrentTime(queue, nil, &time, nil) == noErr {
+                // Saat kehabisan suara, jam pemutar tetap berjalan: jangan hitung celah itu sebagai jeda.
+                scheduledEnd = max(scheduledEnd, time.mSampleTime)
+                if scheduledEnd - time.mSampleTime > maxLatency { return }  // tertinggal: lompati agar tetap sinkron
+            }
+        }
         lock.lock()
-        if queued >= maxQueued { lock.unlock(); return }  // terlambat: lompati, jangan menumpuk jeda
         let reuse = free.popLast()
         lock.unlock()
 
@@ -42,6 +53,7 @@ final class AudioPlayer: @unchecked Sendable {  // aman: dipakai dari satu antre
             lock.lock(); free.append(buffer); lock.unlock()
             return
         }
+        scheduledEnd += 1024
         lock.lock()
         queued += 1
         let ready = !started && queued >= startAfter
@@ -58,6 +70,7 @@ final class AudioPlayer: @unchecked Sendable {  // aman: dipakai dari satu antre
     private func makeQueue() {
         stop()
         lock.lock(); free = []; queued = 0; started = false; lock.unlock()
+        scheduledEnd = 0
         var format = AudioStreamBasicDescription(
             mSampleRate: 48000, mFormatID: kAudioFormatMPEG4AAC, mFormatFlags: 0, mBytesPerPacket: 0,
             mFramesPerPacket: 1024, mBytesPerFrame: 0, mChannelsPerFrame: 2, mBitsPerChannel: 0, mReserved: 0)

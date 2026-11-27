@@ -21,7 +21,7 @@ struct KeconnectApp: App {
     var body: some Scene {
         MenuBarExtra("Keconnect", systemImage: "smartphone") {
             if devices.phones.isEmpty {
-                Text("Tidak ada HP")
+                Text(devices.wirelessStatus ?? "Tidak ada HP")
             }
             ForEach(devices.phones) { phone in
                 Text(phone.statusText)
@@ -31,7 +31,7 @@ struct KeconnectApp: App {
             }
             Divider()
             if let phone = devices.phones.first(where: { $0.state == "device" }) {
-                Button(mirror.session?.running == true ? "Tutup Layar HP" : "Tampilkan Layar HP") {
+                Button(mirror.isOpen ? "Tutup Layar HP" : "Tampilkan Layar HP") {
                     mirror.toggle(adb: devices.adb, serial: phone.serial, title: phone.name ?? "HP")
                 }
             }
@@ -71,21 +71,27 @@ final class MirrorController: ObservableObject {
     private let clipboard = ClipboardSync()
     private var background: ScrcpySession?
     private var phonesWatch: Any?
+    /// Sambungan putus saat jendela terbuka: jendela dibiarkan, sesi dicoba lagi (USB ↔ Wi-Fi) sampai batas waktu ini.
+    private var reconnectDeadline: Date?
+    private var lostSerial: String?
 
     static let audioKey = "phoneAudio"
+    var isOpen: Bool { session?.running == true || reconnectDeadline != nil }
 
     init(devices: DeviceManager) {
         self.devices = devices
         clipboard.send = { [weak self] data in (self?.session?.running == true ? self?.session : self?.background)?.send(data) }
         // $phones memberi nilai baru sebelum properti berubah → tunda satu putaran.
-        phonesWatch = devices.$phones.sink { [weak self] _ in DispatchQueue.main.async { self?.updateBackground() } }
+        phonesWatch = devices.$phones.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.resumeMirror(); self?.autoOpen(); self?.updateBackground() }
+        }
     }
 
     /// Nyalakan/matikan sesi latar sesuai keadaan: HP tersambung, jendela tertutup, clipboard bersama aktif.
     func updateBackground() {
         let phone = devices.phones.first { $0.state == "device" }
         let enabled = UserDefaults.standard.object(forKey: ClipboardSync.key) as? Bool ?? true
-        guard let phone, enabled, session?.running != true else {
+        guard let phone, enabled, session?.running != true, reconnectDeadline == nil else {
             stopBackground()
             return
         }
@@ -101,7 +107,7 @@ final class MirrorController: ObservableObject {
         }
         background = bg
         log.info("Sesi latar clipboard dimulai")
-        Task { await bg.start() }
+        bg.start()
     }
 
     private func stopBackground() {
@@ -110,11 +116,40 @@ final class MirrorController: ObservableObject {
         background = nil
     }
 
+    /// Untuk tes: `open -a Keconnect --args --mirror` membuka layar HP begitu HP siap (sekali).
+    private var autoOpenPending = CommandLine.arguments.contains("--mirror")
+    private func autoOpen() {
+        guard autoOpenPending, let phone = devices.phones.first(where: { $0.state == "device" }) else { return }
+        autoOpenPending = false
+        toggle(adb: devices.adb, serial: phone.serial, title: phone.name ?? "HP")
+    }
+
+    /// Dipanggil saat daftar HP berubah atau timer: lanjutkan mirror di jalur yang tersedia, atau menyerah setelah batas waktu.
+    private func resumeMirror() {
+        guard let deadline = reconnectDeadline, let window, session?.running != true else { return }
+        guard Date() < deadline else {
+            reconnectDeadline = nil
+            window.close()
+            updateBackground()
+            return
+        }
+        // Serial lama yang masih tercantum biasanya sisa sebelum adb sadar kabel dicabut → tunggu, kecuali sudah 3 dtk.
+        guard let phone = devices.phones.first(where: { $0.state == "device" }),
+              phone.serial != lostSerial || Date() > deadline - 27 else { return }
+        log.info("Mirror menyambung ulang lewat \(phone.isWireless ? "Wi-Fi" : "USB", privacy: .public)")
+        start(adb: devices.adb, serial: phone.serial, in: window)
+    }
+
     func toggle(adb: ADBService, serial: String, title: String) {
         if let session, session.running { session.stop(); return }
+        if reconnectDeadline != nil { reconnectDeadline = nil; window?.close(); return }  // "Tutup" saat menunggu
         stopBackground()  // satu server scrcpy saja: sesi mirror juga membawa clipboard
         let window = MirrorWindow(title: title)
-        window.onClose = { [weak self] in self?.session?.stop() }
+        window.onClose = { [weak self] in
+            self?.reconnectDeadline = nil
+            self?.session?.stop()
+            self?.updateBackground()
+        }
         window.input.send = { [weak self] data in self?.session?.send(data) }
         self.window = window
         start(adb: adb, serial: serial, in: window)
@@ -130,17 +165,37 @@ final class MirrorController: ObservableObject {
     }
 
     private func start(adb: ADBService, serial: String, in window: MirrorWindow) {
+        // Jangan biarkan sesi lama tetap hidup di HP tanpa pemilik.
+        session?.onStop = nil
+        session?.stop()
         let audio = UserDefaults.standard.object(forKey: Self.audioKey) as? Bool ?? true
         let session = ScrcpySession(adb: adb, serial: serial, audio: audio)
         window.show(session.renderer.layer)
         session.onClipboard = { [weak self] in self?.clipboard.received($0) }
-        session.onStop = { [weak self, weak window] in
+        session.onStop = { [weak self, weak window, weak session] in
+            guard let self else { return }
+            let waiting = self.reconnectDeadline.map { Date() < $0 } ?? false
+            if session?.lostConnection == true || waiting {
+                // Kabel dicabut / Wi-Fi putus: tunggu HP muncul lagi (lewat jalur lain) tanpa menutup jendela.
+                if self.reconnectDeadline == nil { self.reconnectDeadline = Date() + 30 }
+                self.lostSerial = serial
+                window?.setStatus("Menyambung ulang…")
+                for delay in [3.0, 31.0] {  // coba lagi walau daftar HP tidak berubah; terakhir: batas waktu
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.resumeMirror() }
+                }
+                return
+            }
+            self.reconnectDeadline = nil
             window?.close()
-            self?.updateBackground()
+            self.updateBackground()
         }
-        session.onVideoSize = { [weak window] w, h in window?.fit(width: w, height: h) }
+        session.onVideoSize = { [weak self, weak window] w, h in
+            self?.reconnectDeadline = nil  // gambar sudah masuk: sambung ulang berhasil
+            window?.setStatus("")
+            window?.fit(width: w, height: h)
+        }
         forward = session.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         self.session = session
-        Task { await session.start() }
+        session.start()
     }
 }
