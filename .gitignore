@@ -1,0 +1,14 @@
+.DS_Store
+# Build Mac
+mac/.build/
+*.app
+# Build Android
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+*.apk
+# Diunduh oleh scripts/fetch-deps.sh (LICENSE, NOTICE, VERSION tetap disimpan)
+third_party/scrcpy/scrcpy-server
+# Lokal
+.claude/settings.local.json
