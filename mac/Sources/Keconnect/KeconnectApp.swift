@@ -54,6 +54,7 @@ final class MirrorController: ObservableObject {
         let session = ScrcpySession(adb: adb, serial: serial)
         let window = MirrorWindow(layer: session.renderer.layer, title: title)
         window.onClose = { [weak session] in session?.stop() }
+        window.input.send = { [weak session] data in session?.send(data) }
         session.onStop = { [weak window] in window?.close() }
         session.onVideoSize = { [weak window] w, h in window?.fit(width: w, height: h) }
         forward = session.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }

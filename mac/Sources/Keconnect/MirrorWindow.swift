@@ -5,6 +5,7 @@ import AppKit
 final class MirrorWindow: NSObject, NSWindowDelegate {
     var onClose: (() -> Void)?
     private let window: NSWindow
+    let input = InputView()
     private var closed = false
     private var sized = false
 
@@ -13,7 +14,7 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
-        let view = NSView()
+        let view = input
         view.layer = layer  // layer di-set sebelum wantsLayer = view memakai layer kita apa adanya
         view.wantsLayer = true
         window.contentView = view
@@ -29,6 +30,7 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
     /// Ukuran layar HP (piksel video) diketahui: kunci rasio, dan pertama kali sesuaikan agar pas di layar Mac.
     func fit(width: Int, height: Int) {
         let ratio = NSSize(width: width, height: height)
+        input.videoSize = ratio
         window.contentAspectRatio = ratio
         let visible = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
         let current = window.contentRect(forFrameRect: window.frame).size

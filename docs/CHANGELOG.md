@@ -35,3 +35,9 @@ Catatan setiap part yang sudah selesai dan dites.
 - Menu "Tampilkan Layar HP" / "Tutup Layar HP"; menutup jendela menghentikan sesi.
 - Dekode video di antrean socket (bukan main thread) agar mulus.
 - Dites: buka-tutup berkali-kali tanpa macet.
+
+## Part 06 — Kontrol mouse & trackpad (27 November 2026)
+- `KeconnectCore/ControlMessage.swift`: pesan control scrcpy v5.0.1 (touch, scroll, back-or-screen-on, keycode), dites byte per byte di `KeconnectSelfTest`.
+- `InputView`: klik → tap, klik-geser → swipe, scroll trackpad → scroll (0,1 takik per poin, seperti scrcpy), klik kanan → Back, klik tengah → Home. Koordinat dipetakan ke ukuran video.
+- Socket memakai TCP_NODELAY agar pesan sentuh/scroll tidak ditahan.
+- Dites: klik dan scroll bekerja; scroll sempat terasa agak lag (sudah dipasang TCP_NODELAY, perlu dicek ulang).

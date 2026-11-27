@@ -1,0 +1,50 @@
+import Foundation
+
+/// Pesan ke socket control scrcpy v5.0.1 (lihat app/src/control_msg.c). Semua big-endian.
+public enum ControlMessage {
+    public static let actionDown: UInt8 = 0, actionUp: UInt8 = 1, actionMove: UInt8 = 2
+    public static let keycodeHome: Int32 = 3
+    static let pointerFinger = UInt64(bitPattern: -2)  // SC_POINTER_ID_GENERIC_FINGER: disuntik sebagai jari
+
+    /// Tipe 2: sentuhan jari. `width/height` harus sama dengan ukuran video saat ini, kalau tidak server mengabaikannya.
+    public static func touch(action: UInt8, x: Int32, y: Int32, width: UInt16, height: UInt16) -> Data {
+        var d = Data([2, action])
+        d.be(pointerFinger)
+        d.position(x, y, width, height)
+        d.be(action == actionUp ? UInt16(0) : 0xffff)  // tekanan 0 atau 1.0
+        d.be(UInt32(0)); d.be(UInt32(0))              // action button, buttons (jari: 0)
+        return d
+    }
+
+    /// Tipe 3: scroll. Nilai dalam "takik roda" (±16 maks), boleh pecahan.
+    public static func scroll(x: Int32, y: Int32, width: UInt16, height: UInt16, h: Float, v: Float) -> Data {
+        var d = Data([3])
+        d.position(x, y, width, height)
+        d.be(UInt16(bitPattern: i16fp(h / 16)))
+        d.be(UInt16(bitPattern: i16fp(v / 16)))
+        d.be(UInt32(0))
+        return d
+    }
+
+    /// Tipe 4: Back (atau nyalakan layar bila mati).
+    public static func backOrScreenOn(action: UInt8) -> Data { Data([4, action]) }
+
+    /// Tipe 0: tombol Android (mis. Home).
+    public static func keycode(action: UInt8, _ code: Int32) -> Data {
+        var d = Data([0, action])
+        d.be(UInt32(bitPattern: code)); d.be(UInt32(0)); d.be(UInt32(0))  // repeat, metastate
+        return d
+    }
+
+    static func i16fp(_ f: Float) -> Int16 {
+        let i = Int32(max(-1, min(1, f)) * 32768)
+        return Int16(min(i, 0x7fff))
+    }
+}
+
+extension Data {
+    mutating func be<T: FixedWidthInteger>(_ v: T) { Swift.withUnsafeBytes(of: v.bigEndian) { append(contentsOf: $0) } }
+    mutating func position(_ x: Int32, _ y: Int32, _ w: UInt16, _ h: UInt16) {
+        be(UInt32(bitPattern: x)); be(UInt32(bitPattern: y)); be(w); be(h)
+    }
+}

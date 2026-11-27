@@ -99,7 +99,9 @@ final class ScrcpySession: ObservableObject {
 
     /// Mac yang listen (127.0.0.1, port acak). Server di HP menyambung: socket pertama video, kedua control.
     private func listen() async -> UInt16? {
-        let params = NWParameters.tcp
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true  // kirim pesan sentuh/scroll kecil seketika, jangan ditahan (Nagle) → tidak ngelag
+        let params = NWParameters(tls: nil, tcp: tcp)
         params.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: .any)
         guard let listener = try? NWListener(using: params) else { return nil }
         self.listener = listener
@@ -134,7 +136,12 @@ final class ScrcpySession: ObservableObject {
                 DispatchQueue.main.async { self?.handle(events) }
             }
         }
-        // Socket control (kedua) belum dipakai sampai Part 06; cukup dibiarkan terbuka.
+    }
+
+    /// Kirim pesan ke socket control (socket kedua). Diabaikan bila belum tersambung.
+    func send(_ data: Data) {
+        guard running, connections.count > 1 else { return }
+        connections[1].send(content: data, completion: .contentProcessed { _ in })
     }
 
     private nonisolated func receive(_ connection: NWConnection, onData: @escaping (Data) -> Void) {

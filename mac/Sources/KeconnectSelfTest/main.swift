@@ -65,4 +65,23 @@ do {
     cek(annexBUnits(Data()).isEmpty, "annex-b: data kosong")
 }
 
+// --- socket control scrcpy (byte dibandingkan dengan control_msg.c v5.0.1) ---
+do {
+    let down = ControlMessage.touch(action: ControlMessage.actionDown, x: 100, y: 200, width: 864, height: 1920)
+    cek(down == Data([2, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe,   // type, action, pointer -2
+                      0, 0, 0, 100, 0, 0, 0, 200, 0x03, 0x60, 0x07, 0x80,      // x, y, w, h
+                      0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0]), "control: touch down 32 byte")
+    let up = ControlMessage.touch(action: ControlMessage.actionUp, x: 1, y: 2, width: 3, height: 4)
+    cek(up.count == 32 && up[1] == 1 && up[22] == 0 && up[23] == 0, "control: touch up, tekanan 0")
+
+    let s = ControlMessage.scroll(x: 5, y: 6, width: 864, height: 1920, h: -16, v: 2)
+    cek(s.count == 21 && s[0] == 3, "control: scroll 21 byte")
+    cek(s[13] == 0x80 && s[14] == 0x00 && s[15] == 0x10 && s[16] == 0x00, "control: scroll -16 → 0x8000, 2 → 0x1000")
+    let max = ControlMessage.scroll(x: 0, y: 0, width: 1, height: 1, h: 99, v: 0)
+    cek(max[13] == 0x7f && max[14] == 0xff, "control: scroll dibatasi 0x7fff")
+
+    cek(ControlMessage.backOrScreenOn(action: 1) == Data([4, 1]), "control: Back")
+    cek(ControlMessage.keycode(action: 0, ControlMessage.keycodeHome) == Data([0, 0, 0, 0, 0, 3] + Array(repeating: 0, count: 8)), "control: Home 14 byte")
+}
+
 exit(gagal == 0 ? 0 : 1)
