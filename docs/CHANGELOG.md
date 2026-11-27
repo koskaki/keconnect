@@ -14,3 +14,9 @@ Catatan setiap part yang sudah selesai dan dites.
 - `Info.plist` (`com.keconnect.mac`, `LSUIElement`, macOS 14+) dan ikon sementara `AppIcon.icns`.
 - `scripts/build-mac.sh` (build → rakit .app → codesign ad-hoc → `/Applications`) dan `scripts/run.sh` (build, buka, tampilkan log).
 - Lokasi pasang diubah dari `~/Applications` ke `/Applications` agar mudah ditemukan di Finder.
+
+## Part 03 — Deteksi HP otomatis (27 November 2026)
+- `adb` (arm64) dibundel ke `Keconnect.app/Contents/Resources/` saat build.
+- `KeconnectCore`: parser `adb track-devices` (prefiks panjang heksadesimal), dites di `KeconnectSelfTest`.
+- `ADBService` (perintah async + `track-devices` yang otomatis dijalankan ulang) dan `DeviceManager` (status, nama pasar, versi Android).
+- Menu: "POCO M6 Pro — Tersambung (USB)", "Buka HP dan ketuk Izinkan", atau "Tidak ada HP".
