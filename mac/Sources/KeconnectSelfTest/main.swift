@@ -27,4 +27,33 @@ do {
     cek(DeviceEntry(serial: "adb-XYZ-abc._adb-tls-connect._tcp", state: "device").isWireless, "Wi-Fi via mDNS")
 }
 
+// --- socket video scrcpy ---
+do {
+    func be32(_ v: UInt32) -> [UInt8] { [UInt8(v >> 24), UInt8(v >> 16 & 0xff), UInt8(v >> 8 & 0xff), UInt8(v & 0xff)] }
+    var stream: [UInt8] = Array("POCO M6 Pro".utf8) + Array(repeating: 0, count: 64 - 11)
+    stream += be32(VideoCodecID.h264)
+    stream += be32(0x8000_0000) + be32(1080) + be32(2400)                  // session
+    stream += be32(0x4000_0000) + be32(0) + be32(3) + [1, 2, 3]            // config
+    stream += be32(0x2000_0000) + be32(42) + be32(2) + [9, 9]              // keyframe pts=42
+    stream += be32(0) + be32(7) + be32(0)                                  // paket kosong
+
+    var p = VideoStreamParser()
+    var events: [VideoEvent] = []
+    for byte in stream { events += p.feed(Data([byte])) }  // datang satu per satu byte
+    cek(events == [
+        .deviceName("POCO M6 Pro"), .codec(VideoCodecID.h264), .session(width: 1080, height: 2400),
+        .packet(config: true, keyFrame: false, pts: 0, data: Data([1, 2, 3])),
+        .packet(config: false, keyFrame: true, pts: 42, data: Data([9, 9])),
+        .packet(config: false, keyFrame: false, pts: 7, data: Data()),
+    ], "video: nama, codec, session, paket")
+
+    var q = VideoStreamParser()
+    cek(q.feed(Data(stream)).count == 6, "video: semua datang sekaligus")
+    cek(VideoCodecID.name(VideoCodecID.h264) == "H.264", "video: nama codec")
+    cek(friendlyServerError("java.lang.SecurityException: ... INJECT_EVENTS permission") != nil, "pesan ramah INJECT_EVENTS")
+    cek(friendlyServerError("[server] ERROR: Make sure you have enabled \"USB debugging (Security Settings)\" and then rebooted your device.")
+        == friendlyServerError("INJECT_EVENTS"), "baris error kedua tidak menimpa pesan ramah")
+    cek(friendlyServerError("[server] INFO: Device: POCO") == nil, "log INFO tidak ditampilkan")
+}
+
 exit(gagal == 0 ? 0 : 1)

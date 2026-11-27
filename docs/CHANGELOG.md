@@ -20,3 +20,11 @@ Catatan setiap part yang sudah selesai dan dites.
 - `KeconnectCore`: parser `adb track-devices` (prefiks panjang heksadesimal), dites di `KeconnectSelfTest`.
 - `ADBService` (perintah async + `track-devices` yang otomatis dijalankan ulang) dan `DeviceManager` (status, nama pasar, versi Android).
 - Menu: "POCO M6 Pro — Tersambung (USB)", "Buka HP dan ketuk Izinkan", atau "Tidak ada HP".
+
+## Part 04 — Menyalakan mesin mirroring (27 November 2026)
+- `ScrcpySession`: push scrcpy-server, `scid` acak, `adb reverse`, jalankan `app_process`, terima socket video + control, hapus reverse saat berhenti.
+- `KeconnectCore/VideoStream.swift`: parser socket video scrcpy v5.0.1 (nama perangkat, codec, paket session, paket media) + terjemahan error server ke pesan ramah (termasuk `INJECT_EVENTS` Xiaomi).
+- Menu "Tes koneksi mirroring" → "Terhubung: 864×1920, H.264, N fps diterima". Timer fps memakai run loop `.common` agar tetap benar saat menu terbuka.
+- `build-mac.sh` membundel scrcpy-server dan versinya.
+- PRD §10 + Part 13: aturan privasi (tanpa internet, listener hanya 127.0.0.1, token rahasia untuk port 27200).
+- Dites: Poco M6 Pro, 15–55 fps saat layar digeser.

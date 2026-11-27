@@ -26,6 +26,29 @@ final class ADBService {
         }.value
     }
 
+    /// Menjalankan adb yang berjalan lama (misalnya scrcpy-server); setiap baris output diteruskan ke onLine.
+    func spawn(_ args: [String], onLine: @escaping (String) -> Void, onExit: @escaping () -> Void) -> Process? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: adbPath)
+        process.arguments = args
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        var pending = ""
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { handle.readabilityHandler = nil; return }
+            pending += String(decoding: data, as: UTF8.self)
+            while let newline = pending.firstIndex(of: "\n") {
+                onLine(String(pending[..<newline]).trimmingCharacters(in: .whitespacesAndNewlines))
+                pending = String(pending[pending.index(after: newline)...])
+            }
+        }
+        process.terminationHandler = { _ in onExit() }
+        do { try process.run() } catch { return nil }
+        return process
+    }
+
     private var trackProcess: Process?
 
     /// Memantau HP yang tersambung terus-menerus. Bila adb berhenti, otomatis dijalankan lagi.

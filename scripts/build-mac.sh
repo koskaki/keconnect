@@ -14,6 +14,11 @@ cp "$BIN" "$APP/Contents/MacOS/Keconnect"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
+# scrcpy-server (diunduh oleh fetch-deps.sh) dan versinya.
+[ -f ../third_party/scrcpy/scrcpy-server ] || { echo "❌ scrcpy-server belum ada. Jalankan ./scripts/fetch-deps.sh"; exit 1; }
+cp ../third_party/scrcpy/scrcpy-server "$APP/Contents/Resources/scrcpy-server"
+cp ../third_party/scrcpy/VERSION "$APP/Contents/Resources/scrcpy-version"
+
 # adb dibundel agar aplikasi tidak bergantung pada Android Studio. Ambil bagian arm64 saja (lebih kecil).
 ADB_SRC="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 [ -x "$ADB_SRC" ] || { echo "❌ adb tidak ditemukan di $ADB_SRC. Jalankan ./scripts/check-env.sh"; exit 1; }

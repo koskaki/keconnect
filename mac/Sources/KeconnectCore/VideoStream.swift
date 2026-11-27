@@ -1,0 +1,88 @@
+import Foundation
+
+/// Kejadian di socket video scrcpy-server (protokol v5.0.1, lihat app/src/demuxer.c di sumber scrcpy).
+public enum VideoEvent: Equatable {
+    case deviceName(String)
+    case codec(UInt32)
+    case session(width: Int, height: Int)
+    case packet(config: Bool, keyFrame: Bool, pts: UInt64, data: Data)
+}
+
+public enum VideoCodecID {
+    public static let h264: UInt32 = 0x6832_3634  // "h264"
+    public static func name(_ id: UInt32) -> String {
+        switch id {
+        case 0x6832_3634: return "H.264"
+        case 0x6832_3635: return "H.265"
+        case 0x0061_7631: return "AV1"
+        default: return String(format: "0x%08x", id)
+        }
+    }
+}
+
+/// Urutan: nama perangkat (64 byte) → codec id (4 byte) → header 12 byte berulang.
+/// Header dengan bit tertinggi = 1 adalah paket session (lebar, tinggi), selain itu paket media + isinya.
+public struct VideoStreamParser {
+    private enum Stage { case deviceName, codec, header }
+    private var stage = Stage.deviceName
+    private var buffer = Data()
+    public init() {}
+
+    public mutating func feed(_ data: Data) -> [VideoEvent] {
+        buffer.append(data)
+        var events: [VideoEvent] = []
+        while true {
+            switch stage {
+            case .deviceName:
+                guard let bytes = take(64) else { return events }
+                let name = bytes.prefix { $0 != 0 }
+                events.append(.deviceName(String(decoding: name, as: UTF8.self)))
+                stage = .codec
+            case .codec:
+                guard let bytes = take(4) else { return events }
+                events.append(.codec(Self.u32(bytes, 0)))
+                stage = .header
+            case .header:
+                guard buffer.count >= 12 else { return events }
+                let header = Array(buffer.prefix(12))
+                if header[0] & 0x80 != 0 {
+                    _ = take(12)
+                    events.append(.session(width: Int(Self.u32(header, 4)), height: Int(Self.u32(header, 8))))
+                } else {
+                    let length = Int(Self.u32(header, 8))
+                    guard buffer.count >= 12 + length else { return events }
+                    _ = take(12)
+                    let ptsFlags = Self.u64(header)
+                    events.append(.packet(config: ptsFlags & (1 << 62) != 0,
+                                          keyFrame: ptsFlags & (1 << 61) != 0,
+                                          pts: ptsFlags & ((1 << 61) - 1),
+                                          data: Data(take(length)!)))
+                }
+            }
+        }
+    }
+
+    private mutating func take(_ n: Int) -> [UInt8]? {
+        guard buffer.count >= n else { return nil }
+        let bytes = Array(buffer.prefix(n))
+        buffer = Data(buffer.dropFirst(n))
+        return bytes
+    }
+
+    static func u32(_ b: [UInt8], _ i: Int) -> UInt32 {
+        UInt32(b[i]) << 24 | UInt32(b[i + 1]) << 16 | UInt32(b[i + 2]) << 8 | UInt32(b[i + 3])
+    }
+    static func u64(_ b: [UInt8]) -> UInt64 { UInt64(u32(b, 0)) << 32 | UInt64(u32(b, 4)) }
+}
+
+/// Menerjemahkan log scrcpy-server ke pesan yang mudah dipahami. nil = tidak perlu ditampilkan.
+public func friendlyServerError(_ line: String) -> String? {
+    // Server menulis dua baris ERROR untuk kasus ini; keduanya dipetakan ke pesan yang sama agar tidak saling menimpa.
+    if line.contains("INJECT_EVENTS") || line.contains("USB debugging (Security Settings)") {
+        return "HP menolak kontrol dari Mac. Di HP: Setelan → Setelan tambahan → Opsi pengembang → nyalakan \"Debugging USB (Setelan keamanan)\", restart HP, lalu coba lagi."
+    }
+    if line.contains("ERROR:") {
+        return "Mesin mirroring di HP error: " + line.components(separatedBy: "ERROR:").last!.trimmingCharacters(in: .whitespaces)
+    }
+    return nil
+}

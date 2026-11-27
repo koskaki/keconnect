@@ -243,6 +243,9 @@ Setiap part harus bisa dites pengguna sebelum part berikutnya dimulai. Status se
 - **CPU:** mirror 1080p60 < 15% CPU di M4; mode latar mendekati 0%.
 - **Stabilitas:** kabel dicabut, HP terkunci, atau Wi-Fi putus tidak boleh membuat aplikasi crash; tampilkan status dan sambung ulang sendiri.
 - **Privasi:** tidak ada data yang keluar dari Mac/HP; tidak ada analitik; log tanpa isi notifikasi/clipboard.
+  - Mac tidak memakai internet sama sekali (tanpa `URLSession`/update otomatis); semua listener hanya di `127.0.0.1`, tidak pernah `0.0.0.0`.
+  - Port 27200 di HP bisa dicoba aplikasi lain di HP, dan di Mac bisa dicoba program lain di Mac. Karena itu `CompanionServer` wajib memakai **token rahasia**: Mac membuat token acak per HP, mengirimnya lewat adb (`am start-foreground-service … --es token <acak>`), aplikasi HP menyimpannya di penyimpanan privat dan menyertakannya di `hello`. Koneksi tanpa token yang cocok langsung ditutup. Tidak ada pesan yang diproses sebelum `hello` valid.
+  - Aplikasi Android tidak memakai layanan Google/Firebase dan tidak mengirim apa pun selain ke `127.0.0.1:27200`.
 - **Bahasa UI:** Bahasa Indonesia.
 
 ---
