@@ -210,7 +210,7 @@ Keconnect/
 ├── scripts/
 │   ├── check-env.sh           # cek swift, adb, java, storage, HP tersambung
 │   ├── fetch-deps.sh          # unduh scrcpy-server + verifikasi SHA-256
-│   ├── build-mac.sh           # swift build → rakit .app → codesign ad-hoc → ~/Applications
+│   ├── build-mac.sh           # swift build → rakit .app → codesign ad-hoc → /Applications
 │   ├── build-android.sh       # ./gradlew assembleDebug → salin APK ke Resources Mac
 │   ├── run.sh                 # build + buka aplikasi + tampilkan log
 │   └── clean.sh

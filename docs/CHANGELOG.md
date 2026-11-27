@@ -8,3 +8,9 @@ Catatan setiap part yang sudah selesai dan dites.
 - `scripts/fetch-deps.sh`: scrcpy-server v5.0.1 dipatok + verifikasi SHA-256, LICENSE dan NOTICE.
 - `scripts/clean.sh`, `.gitignore`, `docs/SETUP-HP.md`.
 - Dites: semua cek ✅ dengan Poco M6 Pro (2312FPCA6G) tersambung via USB.
+
+## Part 02 — Aplikasi menu bar pertama (27 November 2026)
+- Swift Package `mac/` (target `Keconnect` dengan SwiftUI `MenuBarExtra`, dan `KeconnectSelfTest`).
+- `Info.plist` (`com.keconnect.mac`, `LSUIElement`, macOS 14+) dan ikon sementara `AppIcon.icns`.
+- `scripts/build-mac.sh` (build → rakit .app → codesign ad-hoc → `/Applications`) dan `scripts/run.sh` (build, buka, tampilkan log).
+- Lokasi pasang diubah dari `~/Applications` ke `/Applications` agar mudah ditemukan di Finder.

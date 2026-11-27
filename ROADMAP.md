@@ -46,8 +46,8 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | Part | Judul | Platform | Status |
 |---|---|---|---|
 | 01 | Fondasi proyek & cek lingkungan | Mac | ✅ |
-| 02 | Aplikasi menu bar pertama | Mac | ⬜ |
-| 03 | Deteksi HP otomatis | Mac | ⬜ |
+| 02 | Aplikasi menu bar pertama | Mac | ✅ |
+| 03 | Deteksi HP otomatis | Mac | 🟨 |
 | 04 | Menyalakan mesin mirroring | Mac + HP | ⬜ |
 | 05 | Layar HP tampil di Mac | Mac | ⬜ |
 | 06 | Kontrol mouse & trackpad | Mac | ⬜ |
@@ -96,13 +96,13 @@ Keterangan: ⬜ belum · 🟨 sedang dikerjakan · ✅ selesai dan dites penggun
 **Dikerjakan Claude:**
 - Swift Package `mac/` dengan target `Keconnect` (SwiftUI `MenuBarExtra`) dan `KeconnectSelfTest`.
 - `Info.plist` (`LSUIElement=true`, `com.keconnect.mac`, macOS 14+), ikon sementara `AppIcon.icns` (dibuat dari SF Symbol atau gambar sederhana lewat `iconutil`).
-- `scripts/build-mac.sh`: `swift build -c release` → rakit `Keconnect.app` → `codesign` ad-hoc → salin ke `~/Applications`.
+- `scripts/build-mac.sh`: `swift build -c release` → rakit `Keconnect.app` → `codesign` ad-hoc → salin ke `/Applications`.
 - `scripts/run.sh`: build, buka aplikasi, lalu tampilkan log.
 - Menu berisi "Keconnect — belum ada HP", "Tentang", dan "Keluar".
 
 **Tes oleh kamu:**
 1. `./scripts/run.sh`
-2. Pertama kali: bila diblokir macOS, klik kanan `Keconnect.app` di `~/Applications` → **Open**.
+2. Pertama kali: bila diblokir macOS, klik kanan `Keconnect.app` di folder Aplikasi → **Open**.
 
 **Selesai bila:** ikon Keconnect muncul di menu bar, menu terbuka, dan "Keluar" menutup aplikasi. Tidak ada ikon di Dock.
 
