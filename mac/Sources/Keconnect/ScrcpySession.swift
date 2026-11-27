@@ -2,17 +2,20 @@ import Foundation
 import Network
 import KeconnectCore
 
-/// Satu sesi scrcpy-server di HP: push server, tunnel `adb reverse`, jalankan, terima socket video (dan control).
+/// Satu sesi scrcpy-server di HP: push server, tunnel `adb reverse`, jalankan, terima socket video, audio (opsional), control.
 @MainActor
 final class ScrcpySession: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var running = false
     let renderer = VideoRenderer()
+    private let player = AudioPlayer()
     var onVideoSize: ((Int, Int) -> Void)?
     var onStop: (() -> Void)?
 
-    private let adb: ADBService
-    private let serial: String
+    let adb: ADBService
+    let serial: String
+    /// Suara dialirkan ke Mac. Mode bawaan scrcpy membisukan speaker HP selama sesi berjalan.
+    let audio: Bool
     private let scid = String(format: "%08x", UInt32.random(in: 0..<0x7fff_ffff))
     private let queue = DispatchQueue(label: "com.keconnect.scrcpy", qos: .userInteractive)
     private var listener: NWListener?
@@ -24,10 +27,12 @@ final class ScrcpySession: ObservableObject {
     private var codec = ""
     private var framesThisSecond = 0
     private var lastTick = Date()
+    private var volumeRaised = false
 
-    init(adb: ADBService, serial: String) {
+    init(adb: ADBService, serial: String, audio: Bool) {
         self.adb = adb
         self.serial = serial
+        self.audio = audio
     }
 
     func start() async {
@@ -49,7 +54,7 @@ final class ScrcpySession: ObservableObject {
 
         server = adb.spawn(["-s", serial, "shell",
             "CLASSPATH=/data/local/tmp/scrcpy-server.jar", "app_process", "/", "com.genymobile.scrcpy.Server", version,
-            "scid=\(scid)", "log_level=info", "video_codec=h264", "audio=false", "control=true",
+            "scid=\(scid)", "log_level=info", "video_codec=h264", "audio=\(audio)", "audio_codec=aac", "control=true",
             "max_size=1920", "video_bit_rate=8000000", "max_fps=60", "clipboard_autosync=true"],
             onLine: { [weak self] line in
                 log.info("server: \(line, privacy: .public)")
@@ -76,6 +81,7 @@ final class ScrcpySession: ObservableObject {
         server?.terminate()
         connections.forEach { $0.cancel() }
         listener?.cancel()
+        queue.async { [player] in player.stop() }  // di antrean socket, sama dengan enqueue
         Task { [adb, serial, scid] in _ = await adb.run(["-s", serial, "reverse", "--remove", "localabstract:scrcpy_\(scid)"]) }
         if status.hasPrefix("Terhubung") || status.hasPrefix("Menunggu") { status = "" }
         log.info("Sesi mirroring dihentikan")
@@ -123,9 +129,27 @@ final class ScrcpySession: ObservableObject {
         }
     }
 
+    /// Urutan socket dari HP: video → audio (bila aktif) → control.
+    private var controlIndex: Int { audio ? 2 : 1 }
+
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
         connection.start(queue: queue)
+        if connections.count == 2 && audio {
+            var parser = VideoStreamParser(deviceName: false)
+            let player = player
+            // Socket audio boleh tertutup sendiri (HP tidak mendukung suara) tanpa menghentikan mirroring.
+            receive(connection, stopOnClose: false) { data in
+                for event in parser.feed(data) {
+                    switch event {
+                    case .packet(let config, _, _, let payload): player.enqueue(config: config, data: payload)
+                    case .codec(VideoCodecID.disabled), .codec(VideoCodecID.error):
+                        log.info("HP tidak mengirim suara (butuh Android 11+)")
+                    default: break
+                    }
+                }
+            }
+        }
         if connections.count == 1 {
             var parser = VideoStreamParser()
             let renderer = renderer
@@ -140,20 +164,32 @@ final class ScrcpySession: ObservableObject {
         }
     }
 
-    /// Kirim pesan ke socket control (socket kedua). Diabaikan bila belum tersambung.
+    /// Kirim pesan ke socket control. Diabaikan bila belum tersambung.
     func send(_ data: Data) {
-        guard running, connections.count > 1 else { return }
-        connections[1].send(content: data, completion: .contentProcessed { _ in })
+        guard running, connections.count > controlIndex else { return }
+        connections[controlIndex].send(content: data, completion: .contentProcessed { _ in })
     }
 
-    private nonisolated func receive(_ connection: NWConnection, onData: @escaping (Data) -> Void) {
+    private nonisolated func receive(_ connection: NWConnection, stopOnClose: Bool = true, onData: @escaping (Data) -> Void) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
             if let data, !data.isEmpty { onData(data) }
             if isComplete || error != nil {
-                DispatchQueue.main.async { self?.stop() }
+                if stopOnClose { DispatchQueue.main.async { self?.stop() } }
                 return
             }
-            self?.receive(connection, onData: onData)
+            self?.receive(connection, stopOnClose: stopOnClose, onData: onData)
+        }
+    }
+
+    /// Selama suara dialirkan, volume musik HP berlaku untuk jalur ke Mac (terpisah dari volume speaker HP)
+    /// dan bawaannya rendah (5/15) → suara pelan. Naikkan penuh lewat tombol volume
+    /// (`cmd media_session volume --set` diabaikan HP Xiaomi). Volume speaker HP tidak berubah.
+    private func raiseMirrorVolume() {
+        guard audio, !volumeRaised else { return }  // saat session pertama, semua socket sudah tersambung
+        volumeRaised = true
+        for _ in 0..<15 {
+            send(ControlMessage.keycode(action: ControlMessage.actionDown, ControlMessage.keycodeVolumeUp))
+            send(ControlMessage.keycode(action: ControlMessage.actionUp, ControlMessage.keycodeVolumeUp))
         }
     }
 
@@ -162,7 +198,7 @@ final class ScrcpySession: ObservableObject {
             switch event {
             case .deviceName(let name): log.info("Perangkat: \(name, privacy: .public)")
             case .codec(let id): codec = VideoCodecID.name(id)
-            case .session(let w, let h): size = "\(w)×\(h)"; onVideoSize?(w, h); tick()
+            case .session(let w, let h): size = "\(w)×\(h)"; onVideoSize?(w, h); tick(); raiseMirrorVolume()
             case .packet(let config, _, _, _): if !config { framesThisSecond += 1 }
             }
         }

@@ -56,6 +56,19 @@ do {
     cek(friendlyServerError("[server] INFO: Device: POCO") == nil, "log INFO tidak ditampilkan")
 }
 
+// --- socket audio scrcpy: tanpa nama perangkat ---
+do {
+    var a = VideoStreamParser(deviceName: false)
+    let bytes: [UInt8] = [0, 0x61, 0x61, 0x63] + [0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x11, 0x90]
+    cek(a.feed(Data(bytes)) == [.codec(VideoCodecID.aac), .packet(config: true, keyFrame: false, pts: 0, data: Data([0x11, 0x90]))],
+        "audio: codec AAC + paket config")
+    var off = VideoStreamParser(deviceName: false)
+    cek(off.feed(Data([0, 0, 0, 0])) == [.codec(VideoCodecID.disabled)], "audio: HP tidak mendukung suara")
+    // Byte ini sudah dicek diterima AudioQueue (status 0) di macOS.
+    cek(aacMagicCookie(Data([0x11, 0x90])) == Data([0x03, 0x19, 0, 0, 0, 0x04, 0x11, 0x40, 0x15] + Array(repeating: 0, count: 11)
+        + [0x05, 0x02, 0x11, 0x90, 0x06, 0x01, 0x02]), "audio: magic cookie ESDS")
+}
+
 // --- Annex-B → AVCC ---
 do {
     let annexB = Data([0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x65, 4, 5, 6])

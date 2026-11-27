@@ -10,11 +10,15 @@ public enum VideoEvent: Equatable {
 
 public enum VideoCodecID {
     public static let h264: UInt32 = 0x6832_3634  // "h264"
+    public static let aac: UInt32 = 0x0061_6163    // "aac"
+    /// Codec id 0 di socket audio = HP tidak bisa merekam suara (mis. Android < 11); 1 = error konfigurasi.
+    public static let disabled: UInt32 = 0, error: UInt32 = 1
     public static func name(_ id: UInt32) -> String {
         switch id {
         case 0x6832_3634: return "H.264"
         case 0x6832_3635: return "H.265"
         case 0x0061_7631: return "AV1"
+        case 0x0061_6163: return "AAC"
         default: return String(format: "0x%08x", id)
         }
     }
@@ -22,11 +26,12 @@ public enum VideoCodecID {
 
 /// Urutan: nama perangkat (64 byte) → codec id (4 byte) → header 12 byte berulang.
 /// Header dengan bit tertinggi = 1 adalah paket session (lebar, tinggi), selain itu paket media + isinya.
+/// Socket audio sama, hanya tanpa nama perangkat (`deviceName: false`) dan tanpa paket session.
 public struct VideoStreamParser {
     private enum Stage { case deviceName, codec, header }
-    private var stage = Stage.deviceName
+    private var stage: Stage
     private var buffer = Data()
-    public init() {}
+    public init(deviceName: Bool = true) { stage = deviceName ? .deviceName : .codec }
 
     public mutating func feed(_ data: Data) -> [VideoEvent] {
         buffer.append(data)
@@ -120,4 +125,12 @@ public func avcc(_ units: [Data]) -> Data {
         out += unit
     }
     return out
+}
+
+/// AudioSpecificConfig (paket config AAC dari scrcpy) → magic cookie ESDS untuk AudioQueue.
+/// AudioQueue menolak ASC mentah (`!dat`), tapi menerima ASC yang dibungkus ES_Descriptor MPEG-4.
+public func aacMagicCookie(_ asc: Data) -> Data {
+    let dsi = [0x05, UInt8(asc.count)] + Array(asc)                                    // DecoderSpecificInfo
+    let dcd = [0x04, UInt8(13 + dsi.count), 0x40, 0x15] + Array(repeating: 0, count: 11) + dsi  // AAC, audio
+    return Data([0x03, UInt8(3 + dcd.count + 3), 0, 0, 0] + dcd + [0x06, 0x01, 0x02])  // ES_Descriptor + SLConfig
 }

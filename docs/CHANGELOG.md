@@ -49,3 +49,11 @@ Catatan setiap part yang sudah selesai dan dites.
 - Menu "Pintasan keyboard". Jendela ikut berputar (sudah dari Part 05).
 - Perbaikan: fps tidak lagi ditampilkan di menu (hanya di log) agar menu tidak digambar ulang tiap detik dan submenu tidak tertutup sendiri.
 - Belum didukung: huruf lewat dead key/IME.
+
+## Part 08 — Suara HP di Mac (27 November 2026)
+- Socket audio AAC (`audio_codec=aac`); urutan socket video → audio → control. Socket audio yang tertutup (Android < 11) tidak menghentikan mirroring.
+- `AudioPlayer`: AudioQueue + magic cookie. AudioQueue menolak AudioSpecificConfig mentah (`!dat`), jadi dibungkus ESDS (`aacMagicCookie`, dites).
+- Latensi: mulai setelah 3 paket (±64 ms), paket dibuang bila antre > 7 (±150 ms).
+- Toggle menu "Suara HP di Mac" (tersimpan). Mengubahnya saat mirror terbuka menjalankan ulang sesi di jendela yang sama, karena mode `output` scrcpy membisukan speaker HP.
+- Suara pelan: penyebabnya volume musik HP untuk jalur `remote_submix` hanya 5/15. Kini dinaikkan penuh otomatis lewat tombol volume (`cmd media_session volume --set` diabaikan HP Xiaomi). Penguat software (dicoba 3×/5×) dihapus.
+- Dites: suara keluar dan toggle bekerja. Perbaikan volume penuh belum didengar pengguna.

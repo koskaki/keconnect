@@ -9,15 +9,12 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
     private var closed = false
     private var sized = false
 
-    init(layer: CALayer, title: String) {
+    init(title: String) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 780),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
-        let view = input
-        view.layer = layer  // layer di-set sebelum wantsLayer = view memakai layer kita apa adanya
-        view.wantsLayer = true
-        window.contentView = view
+        window.contentView = input
         window.title = title
         window.backgroundColor = .black
         window.isReleasedWhenClosed = false
@@ -26,6 +23,12 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(input)  // ketikan keyboard langsung ke HP
+    }
+
+    /// Pasang layar video sesi (baru). Layer di-set sebelum wantsLayer = view memakai layer kita apa adanya.
+    func show(_ layer: CALayer) {
+        input.layer = layer
+        input.wantsLayer = true
     }
 
     /// Ukuran layar HP (piksel video) diketahui: kunci rasio, dan pertama kali sesuaikan agar pas di layar Mac.
