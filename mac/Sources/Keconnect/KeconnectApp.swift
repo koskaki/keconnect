@@ -8,18 +8,21 @@ let log = Logger(subsystem: "com.keconnect.mac", category: "app")
 struct KeconnectApp: App {
     @StateObject private var devices: DeviceManager
     @StateObject private var mirror: MirrorController
+    @StateObject private var files: FileSender
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
 
     init() {
         log.info("Keconnect dimulai")
         let devices = DeviceManager()
         _devices = StateObject(wrappedValue: devices)
-        _mirror = StateObject(wrappedValue: MirrorController(devices: devices))
+        let files = FileSender(devices: devices)
+        _files = StateObject(wrappedValue: files)
+        _mirror = StateObject(wrappedValue: MirrorController(devices: devices, files: files))
     }
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(devices: devices, mirror: mirror)
+            MenuContent(devices: devices, mirror: mirror, files: files)
         } label: {
             // Ikon status: Wi-Fi, USB, atau tidak ada HP. Baterai opsional di sampingnya.
             let phone = devices.phones.first { $0.state == "device" }
@@ -36,6 +39,7 @@ struct KeconnectApp: App {
 struct MenuContent: View {
     @ObservedObject var devices: DeviceManager
     @ObservedObject var mirror: MirrorController
+    @ObservedObject var files: FileSender
     @AppStorage(MirrorController.audioKey) private var audio = true
     @AppStorage(ClipboardSync.key) private var clipboard = true
     @Environment(\.openSettings) private var openSettings
@@ -58,7 +62,9 @@ struct MenuContent: View {
             Button(mirror.isOpen ? "Tutup Layar HP" : "Tampilkan Layar HP") {
                 mirror.toggle(adb: devices.adb, serial: phone.serial, title: phone.name ?? "HP")
             }
+            Button("Kirim File ke HP…") { files.choose() }
         }
+        if let status = files.status { Text(status) }
         Toggle("Suara HP di Mac", isOn: $audio)
             .onChange(of: audio) { mirror.restart() }
         Toggle("Clipboard bersama", isOn: $clipboard)
@@ -96,6 +102,7 @@ final class MirrorController: ObservableObject {
     private var window: MirrorWindow?
     private var forward: Any?
     private let devices: DeviceManager
+    private let files: FileSender
     private let clipboard = ClipboardSync()
     private var background: ScrcpySession?
     private var phonesWatch: Any?
@@ -106,8 +113,9 @@ final class MirrorController: ObservableObject {
     static let audioKey = "phoneAudio"
     var isOpen: Bool { session?.running == true || reconnectDeadline != nil }
 
-    init(devices: DeviceManager) {
+    init(devices: DeviceManager, files: FileSender) {
         self.devices = devices
+        self.files = files
         clipboard.send = { [weak self] data in (self?.session?.running == true ? self?.session : self?.background)?.send(data) }
         // $phones memberi nilai baru sebelum properti berubah → tunda satu putaran.
         phonesWatch = devices.$phones.sink { [weak self] _ in
@@ -179,6 +187,7 @@ final class MirrorController: ObservableObject {
             self?.updateBackground()
         }
         window.input.send = { [weak self] data in self?.session?.send(data) }
+        window.input.onDropFiles = { [weak self] in self?.files.send($0) }
         self.window = window
         start(adb: adb, serial: serial, in: window)
     }

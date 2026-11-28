@@ -8,6 +8,7 @@ import KeconnectCore
 @MainActor
 final class InputView: NSView {
     var send: (Data) -> Void = { _ in }
+    var onDropFiles: ([URL]) -> Void = { _ in }
     var videoSize = CGSize.zero
     private var screenOn = true
 
@@ -96,5 +97,12 @@ final class InputView: NSView {
         let fy = min(max((rect.maxY - p.y) / rect.height, 0), 1)  // NSView: y dari bawah; HP: y dari atas
         let w = videoSize.width, h = videoSize.height
         return (Int32(fx * (w - 1)), Int32(fy * (h - 1)), UInt16(w), UInt16(h))
+    }
+
+    // File diseret ke layar HP → kirim ke HP.
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { sender.fileURLs.isEmpty ? [] : .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onDropFiles(sender.fileURLs)
+        return true
     }
 }

@@ -128,4 +128,12 @@ do {
     cek(BatteryInfo.parse("error: closed") == nil, "baterai: output rusak")
 }
 
+// --- kirim file ---
+do {
+    cek(shellQuote("Foto liburan.jpg") == "'Foto liburan.jpg'", "kirim file: spasi")
+    cek(shellQuote("a'b;$(rm x)") == "'a'\\''b;$(rm x)'", "kirim file: kutip & perintah tidak dijalankan")
+    cek(installError("Performing Streamed Install\nSuccess\n") == nil, "instal: berhasil")
+    cek(installError("adb: failed to install x.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]")?.contains("Instal via USB") == true, "instal: Xiaomi menolak")
+}
+
 exit(gagal == 0 ? 0 : 1)

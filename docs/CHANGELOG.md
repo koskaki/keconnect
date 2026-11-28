@@ -83,3 +83,10 @@ Catatan setiap part yang sudah selesai dan dites.
 - Jendela Pengaturan (⌘,): kualitas Otomatis/Hemat/Seimbang/Tajam, maks fps 30/60, suara, clipboard, baterai di ikon, "Jalankan saat login" (`SMAppService`). Ubah kualitas → mirror dimulai ulang.
 - Fallback encoder: memakai `downsize_on_error` bawaan scrcpy-server (aktif default) yang menurunkan resolusi bila encoder HP gagal.
 - Catatan: setelah HP restart tetap perlu colok kabel sekali (mode tcpip Android hilang); dukungan `adb pair` di Part 19.
+
+## Part 12 — Kirim file Mac → HP (28 November 2026)
+- `FileSender`: `adb push` file/folder ke `/sdcard/Download/Keconnect/` (antre bila sedang mengirim), siaran media scan untuk Android lama (Android 11+ otomatis).
+- Sumber: seret ke jendela mirror, seret ke ikon menu bar (jendela ikon didaftarkan untuk drop, objek ini jadi delegate-nya), menu "Kirim File ke HP…".
+- Progres di menu dari ukuran file di HP (`du -sk` tiap detik, karena adb tidak menampilkan progres tanpa terminal). Notifikasi macOS "Terkirim ke …" / "Gagal …".
+- `.apk` → "Instal di HP?" → `adb install -r`, pesan ramah untuk penolakan Xiaomi (`installError`, dites). Nama file dikutip aman untuk `adb shell` (`shellQuote`, dites).
+- Dites: kirim file berhasil.

@@ -15,6 +15,7 @@ final class MirrorWindow: NSObject, NSWindowDelegate {
                           backing: .buffered, defer: false)
         super.init()
         window.contentView = input
+        input.registerForDraggedTypes([.fileURL])
         window.title = title
         window.backgroundColor = .black
         window.isReleasedWhenClosed = false
