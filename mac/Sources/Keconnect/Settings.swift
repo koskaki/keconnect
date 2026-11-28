@@ -41,6 +41,7 @@ struct SettingsView: View {
     @AppStorage(ClipboardSync.key) private var clipboard = true
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
     @AppStorage(PhoneNotifications.soundKey) private var notificationSound = false
+    @AppStorage(PhoneNotifications.enabledKey) private var notificationsEnabled = true
     @StateObject private var login = LoginItem()  // bukan @State: macro SwiftUI tidak ada di Command Line Tools
 
     var body: some View {
@@ -65,19 +66,25 @@ struct SettingsView: View {
                 Toggle("Jalankan saat login", isOn: Binding(get: { login.enabled }, set: { login.set($0) }))
                 if let error = login.error { Text(error).foregroundStyle(.red).font(.caption) }
             }
-            Section("Notifikasi HP yang diteruskan") {
-                Toggle("Bunyi juga di Mac", isOn: $notificationSound)
-                if notifications.apps.isEmpty {
-                    Text("Aplikasi muncul di sini setelah mengirim notifikasi pertama.").foregroundStyle(.secondary)
-                }
-                ForEach(notifications.apps.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }, id: \.key) { package, name in
-                    Toggle(name, isOn: Binding(get: { !notifications.blocked.contains(package) },
-                                               set: { notifications.setEnabled($0, package: package) }))
+            Section("Notifikasi HP") {
+                Toggle("Tampilkan notifikasi HP di Mac", isOn: $notificationsEnabled)
+                Toggle("Bunyikan dengan nada notifikasi HP", isOn: $notificationSound)
+                    .disabled(!notificationsEnabled)
+            }
+            if notificationsEnabled {
+                Section("Aplikasi yang diteruskan") {
+                    if notifications.apps.isEmpty {
+                        Text("Daftar aplikasi muncul setelah aplikasi Keconnect di HP tersambung.").foregroundStyle(.secondary)
+                    }
+                    ForEach(notifications.apps.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }, id: \.key) { package, name in
+                        Toggle(name, isOn: Binding(get: { !notifications.blocked.contains(package) },
+                                                   set: { notifications.setEnabled($0, package: package) }))
+                    }
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
+        .frame(width: 460, height: 620)  // daftar aplikasi panjang: digulir di dalam jendela
     }
 }
 

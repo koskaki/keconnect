@@ -114,13 +114,13 @@ final class DeviceManager: ObservableObject {
                     }
                     log.warning("Perangkat di \(address, privacy: .public) bukan HP yang dikenal, diputus")
                     _ = await self.adb.run(["disconnect", address])
-                    self.wirelessStatus = "HP tidak ditemukan di Wi-Fi ini — colok kabel sekali"
+                    self.wirelessStatus = "Tidak ada HP. Colok kabel sekali."
                     delay = min(delay * 2, 30)
                     continue
                 }
                 log.info("Sambung Wi-Fi gagal: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines), privacy: .public)")
                 self.wirelessStatus = result.output.contains("refused")
-                    ? "HP restart — colok kabel sekali untuk mengaktifkan wireless lagi"
+                    ? "Tidak ada HP. Colok kabel sekali."
                     : "Mencari HP lewat Wi-Fi…"
                 delay = min(delay * 2, 30)
             }

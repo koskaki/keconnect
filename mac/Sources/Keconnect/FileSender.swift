@@ -5,7 +5,7 @@ import UserNotifications
 /// Kirim file/folder Mac → HP lewat `adb push` ke /sdcard/Download/Keconnect/. File .apk bisa langsung diinstal.
 /// Sumber: seret ke jendela mirror, seret ke ikon menu bar, atau menu "Kirim File ke HP…".
 @MainActor
-final class FileSender: NSObject, ObservableObject, NSWindowDelegate, NSDraggingDestination, UNUserNotificationCenterDelegate {
+final class FileSender: NSObject, ObservableObject, NSWindowDelegate, NSDraggingDestination {
     /// Progres untuk menu, mis. "Mengirim video.mp4… 45%".
     @Published private(set) var status: String?
     private let devices: DeviceManager
@@ -16,7 +16,6 @@ final class FileSender: NSObject, ObservableObject, NSWindowDelegate, NSDragging
     init(devices: DeviceManager) {
         self.devices = devices
         super.init()
-        UNUserNotificationCenter.current().delegate = self
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.attachToMenuBarIcon() }
     }
 
@@ -124,12 +123,6 @@ final class FileSender: NSObject, ObservableObject, NSWindowDelegate, NSDragging
         content.title = title
         content.body = body
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-    }
-
-    // Keconnect sering "aktif" (menu terbuka): tetap tampilkan notifikasinya.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound])
     }
 
     // MARK: Seret ke ikon menu bar

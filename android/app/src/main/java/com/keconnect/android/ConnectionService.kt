@@ -125,6 +125,10 @@ class ConnectionService : Service() {
             if (reply.optString("type") != "hello.ok") throw IOException("ditolak Mac")
             writer = out
             setConnected(true)
+            sender.execute {
+                writer?.let { write(it, PhoneInfo.apps(this)) }
+                PhoneInfo.notificationSound(this)?.let { sound -> writer?.let { write(it, sound) } }
+            }
             try {
                 readLoop(input)
             } finally {
@@ -140,8 +144,8 @@ class ConnectionService : Service() {
             } catch (e: SocketTimeoutException) {
                 throw IOException("Mac diam", e)
             } ?: return
-            // Part 15+: tangani pesan dari Mac di sini. Sekarang hanya "ping".
-            if (JSONObject(line).optString("type") == "ping") continue
+            val message = JSONObject(line)
+            if (message.optString("type").startsWith("notification.")) NotificationListener.handle(message)
         }
     }
 

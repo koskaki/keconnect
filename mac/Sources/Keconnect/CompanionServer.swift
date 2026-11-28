@@ -35,6 +35,9 @@ final class CompanionServer: ObservableObject {
         self.devices = devices
         self.notifications = notifications
         startListener()
+        notifications.send = { [weak self] phone, message in
+            self?.connections.values.first { $0.phoneID == phone }?.send(message)
+        }
         phonesWatch = devices.$phones.sink { [weak self] phones in
             DispatchQueue.main.async { self?.phonesChanged(phones) }
         }
@@ -73,9 +76,13 @@ final class CompanionServer: ObservableObject {
 
         guard await adb.run(["-s", serial, "reverse", "tcp:\(Self.port)", "tcp:\(Self.port)"]).ok else {
             setup[id] = "gagal membuat jalur (adb reverse)"
+            retryLater(serial)
             return
         }
-        let installed = installedVersionCode(fromDumpsys: await shell("dumpsys package \(Self.package)").output)
+        // Tepat setelah tersambung, adb kadang masih "offline": jangan anggap belum terpasang, coba lagi nanti.
+        let dumpsys = await shell("dumpsys package \(Self.package)")
+        guard dumpsys.ok else { retryLater(serial); return }
+        let installed = installedVersionCode(fromDumpsys: dumpsys.output)
         let apk = Bundle.main.path(forResource: "Keconnect-companion", ofType: "apk")
         let bundled = Bundle.main.path(forResource: "companion-version", ofType: nil)
             .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
@@ -85,7 +92,7 @@ final class CompanionServer: ObservableObject {
             log.info("Memasang aplikasi pendamping v\(bundled) (di HP: \(installed ?? 0))")
             if let error = installError(await adb.run(["-s", serial, "install", "-r", apk]).output) {
                 setup[id] = "gagal memasang: \(error)"
-                prepared.remove(serial)  // coba lagi saat HP tersambung ulang
+                retryLater(serial)
                 return
             }
         } else if installed == nil {
@@ -99,6 +106,15 @@ final class CompanionServer: ObservableObject {
         // Token = UUID (huruf, angka, '-'), aman di baris perintah shell.
         let started = await shell("am start-foreground-service -n \(Self.package)/.ConnectionService --es token \(token)")
         if started.output.contains("Error") { setup[id] = "gagal menjalankan: \(started.output)" }
+    }
+
+    /// Siapkan ulang HP ini 30 detik lagi (bila masih tersambung).
+    private func retryLater(_ serial: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self else { return }
+            self.prepared.remove(serial)
+            self.phonesChanged(self.devices.phones)
+        }
     }
 
     // MARK: Server
@@ -162,7 +178,8 @@ final class CompanionServer: ObservableObject {
             return
         }
         guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-        notifications.handle(message)
+        guard let id = connection.phoneID else { return }
+        notifications.handle(message, from: id)
     }
 }
 

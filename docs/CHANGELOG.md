@@ -107,3 +107,12 @@ Catatan setiap part yang sudah selesai dan dites.
 - Pengaturan: daftar aplikasi HP yang diteruskan (centang), "Bunyi juga di Mac" (bawaan mati, HP sudah berbunyi).
 - `README.md` dengan daftar sumber referensi.
 - Dites: notifikasi WhatsApp muncul di Mac.
+
+## Part 15 — Balas & tutup notifikasi dari Mac (28 November 2026)
+- Android: `notification.posted` membawa tombol (maks 3; `reply` bila punya RemoteInput teks bebas). Perintah Mac `notification.reply` (RemoteInput), `notification.action`, `notification.dismiss` (`cancelNotification`) dijalankan di main thread.
+- Mac: tombol HP → kategori `UNNotificationCategory` (kolom Balas = `UNTextInputNotificationAction`), selalu `customDismissAction` agar menutup di Mac juga menghapus di HP. Delegate notifikasi pindah dari `FileSender` ke `PhoneNotifications`.
+- Penyiapan aplikasi HP dicoba ulang 30 dtk bila adb belum siap/instal gagal (sebelumnya pembaruan bisa terlewat).
+- Pengaturan: sakelar "Tampilkan notifikasi HP di Mac" dan "Bunyikan dengan nada notifikasi HP"; daftar semua aplikasi HP (HP mengirim daftar aplikasi launcher saat tersambung).
+- Nada notifikasi bawaan HP didekode di HP (MediaCodec → WAV) dan disimpan di `~/Library/Sounds/Keconnect-HP.wav`. Nada khusus per aplikasi tidak bisa dibaca.
+- Teks "tidak ada HP" di menu dipersingkat agar menu tidak melebar. APK versi 4.
+- Dites: balas WhatsApp dan hapus dua arah berhasil.
