@@ -55,8 +55,8 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | 08 | Suara HP di Mac | Mac | ✅ |
 | 09 | Clipboard dua arah otomatis | Mac | ✅ |
 | 10 | Wireless otomatis & sambung ulang | Mac | ✅ |
-| 11 | Baterai, status & pengaturan | Mac | 🟨 |
-| 12 | Kirim file Mac → HP | Mac | ⬜ |
+| 11 | Baterai, status & pengaturan | Mac | ✅ |
+| 12 | Kirim file Mac → HP | Mac | 🟨 |
 | 13 | Aplikasi Android pendamping (kerangka) | Android + Mac | ⬜ |
 | 14 | Notifikasi HP muncul di Mac | Android + Mac | ⬜ |
 | 15 | Balas & tutup notifikasi dari Mac | Android + Mac | ⬜ |

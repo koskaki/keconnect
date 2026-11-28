@@ -47,3 +47,20 @@ public func wifiAddress(fromIPRoute output: String) -> String? {
     }
     return nil
 }
+
+/// Baterai HP dari `adb shell dumpsys battery`.
+public struct BatteryInfo: Equatable {
+    public let level: Int
+    public let charging: Bool  // status 2 = mengisi, 5 = penuh (masih dicolok)
+    public init(level: Int, charging: Bool) { self.level = level; self.charging = charging }
+
+    public static func parse(_ output: String) -> BatteryInfo? {
+        var values: [String: String] = [:]
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2 { values[parts[0]] = parts[1] }
+        }
+        guard let level = values["level"].flatMap(Int.init) else { return nil }
+        return BatteryInfo(level: level, charging: ["2", "5"].contains(values["status"]))
+    }
+}

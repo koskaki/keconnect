@@ -27,6 +27,10 @@ final class DeviceManager: ObservableObject {
     @Published private(set) var phones: [Phone] = []
     /// Keterangan saat belum ada HP tapi sedang mencoba lewat Wi-Fi.
     @Published private(set) var wirelessStatus: String?
+    /// Baterai HP yang tersambung, diperbarui tiap 60 detik.
+    @Published private(set) var battery: BatteryInfo?
+    static let batteryInIconKey = "batteryInIcon"
+    private var batteryTimer: Timer?
     let adb = ADBService()
     private var info: [String: (name: String, version: String)] = [:]
 
@@ -60,6 +64,19 @@ final class DeviceManager: ObservableObject {
             DispatchQueue.main.async { self?.reconnectNow() }
         }
         network.start(queue: .main)
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshBattery() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        batteryTimer = timer
+    }
+
+    private func refreshBattery() {
+        guard let phone = phones.first(where: { $0.state == "device" }) else { battery = nil; return }
+        Task {
+            let info = BatteryInfo.parse(await adb.run(["-s", phone.serial, "shell", "dumpsys battery"]).output)
+            if info != battery { battery = info }
+        }
     }
 
     private var hasPhone: Bool { phones.contains { $0.state == "device" } }
@@ -142,6 +159,7 @@ final class DeviceManager: ObservableObject {
             Task { await prepareWireless(phone.serial) }
         }
         if hasPhone { wirelessStatus = nil } else { startReconnect() }
+        refreshBattery()  // HP baru tersambung/terputus: jangan tunggu 60 detik
     }
 
     private func fetchInfo(_ serial: String) async {

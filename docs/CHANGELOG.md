@@ -76,3 +76,10 @@ Catatan setiap part yang sudah selesai dan dites.
 - Perbaikan Part 08: tombol volume naik dihapus (menaikkan volume speaker/dering bila tak ada suara); diganti `cmd audio set-device-volume 3 <maks> 32768` (khusus remote_submix). Pembatas jeda suara kini memakai jam AudioQueue (maks 0,5 dtk), bukan jumlah antrean yang membuang separuh suara saat lewat Wi-Fi.
 - Alat tes: `open -a Keconnect --args --mirror` membuka layar HP otomatis.
 - Dites: kabel dicabut/colok, sleep, suara. Wi-Fi dengan sinyal lemah (-72 dBm, 11n) masih patah-patah.
+
+## Part 11 — Baterai, status & pengaturan (28 November 2026)
+- Ikon menu bar: kabel (USB), HP + gelombang (Wi-Fi), atau HP dicoret (tidak ada HP).
+- Baterai dari `dumpsys battery` (`BatteryInfo.parse`, dites) tiap 60 dtk dan saat HP tersambung; ⚡ saat mengisi. Opsi tampil di samping ikon.
+- Jendela Pengaturan (⌘,): kualitas Otomatis/Hemat/Seimbang/Tajam, maks fps 30/60, suara, clipboard, baterai di ikon, "Jalankan saat login" (`SMAppService`). Ubah kualitas → mirror dimulai ulang.
+- Fallback encoder: memakai `downsize_on_error` bawaan scrcpy-server (aktif default) yang menurunkan resolusi bila encoder HP gagal.
+- Catatan: setelah HP restart tetap perlu colok kabel sekali (mode tcpip Android hilang); dukungan `adb pair` di Part 19.

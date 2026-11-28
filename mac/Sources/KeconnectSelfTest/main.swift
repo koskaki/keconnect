@@ -120,4 +120,12 @@ do {
     cek(wifiAddress(fromIPRoute: "10.0.0.0/8 dev ccmni1 proto kernel scope link src 10.2.3.4\n") == nil, "wireless: tanpa Wi-Fi")
 }
 
+// --- baterai ---
+do {
+    let dump = "Current Battery Service state:\n  AC powered: false\n  status: 3\n  health: 2\n  level: 88\n  scale: 100\n"
+    cek(BatteryInfo.parse(dump) == BatteryInfo(level: 88, charging: false), "baterai: 88%, tidak mengisi")
+    cek(BatteryInfo.parse("  status: 2\n  level: 5\n") == BatteryInfo(level: 5, charging: true), "baterai: sedang mengisi")
+    cek(BatteryInfo.parse("error: closed") == nil, "baterai: output rusak")
+}
+
 exit(gagal == 0 ? 0 : 1)

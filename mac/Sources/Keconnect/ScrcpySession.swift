@@ -75,10 +75,9 @@ final class ScrcpySession: ObservableObject {
         server = adb.spawn(["-s", serial, "shell",
             "CLASSPATH=/data/local/tmp/scrcpy-server.jar", "app_process", "/", "com.genymobile.scrcpy.Server", version,
             "scid=\(scid)", "log_level=info", "control=true", "clipboard_autosync=true"]
-            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac", "max_fps=60"]
-                     // Wi-Fi: video lebih ringan. Video dan suara lewat satu jalur adb; video besar menahan paket suara.
-                     + (DeviceEntry(serial: serial, state: "").isWireless
-                        ? ["max_size=1600", "video_bit_rate=4000000"] : ["max_size=1920", "video_bit_rate=8000000"])
+            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac"]
+                     // Wi-Fi (Otomatis): video lebih ringan, karena video dan suara lewat satu jalur adb.
+                     + MirrorQuality.current.serverArgs(wireless: DeviceEntry(serial: serial, state: "").isWireless)
                      // Latar: tanpa layar/suara, tanpa nama perangkat di socket control, dan jangan menyalakan layar HP.
                      : ["video=false", "audio=false", "send_device_meta=false", "power_on=false"]),
             onLine: { [weak self] line in
