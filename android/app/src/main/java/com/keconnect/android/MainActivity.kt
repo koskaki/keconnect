@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 
 class MainActivity : ComponentActivity() {
     private var refresh by mutableIntStateOf(0)  // naik saat kembali dari Pengaturan → cek izin ulang
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
                 }
             }
+            Permission("Akses notifikasi (teruskan ke Mac)", notificationAccess()) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
             Permission("Tetap jalan di latar (penghemat baterai)", batteryExempt()) {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }
@@ -86,6 +90,8 @@ class MainActivity : ComponentActivity() {
     private fun notificationsAllowed() =
         Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun notificationAccess() = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
 
     private fun batteryExempt() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 

@@ -34,11 +34,13 @@ enum MirrorQuality: String, CaseIterable, Identifiable {
 /// Jendela Pengaturan (⌘, atau menu "Pengaturan…").
 struct SettingsView: View {
     @ObservedObject var mirror: MirrorController
+    @ObservedObject var notifications: PhoneNotifications
     @AppStorage(MirrorQuality.key) private var quality = MirrorQuality.automatic.rawValue
     @AppStorage(MirrorQuality.fpsKey) private var fps = 60
     @AppStorage(MirrorController.audioKey) private var audio = true
     @AppStorage(ClipboardSync.key) private var clipboard = true
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
+    @AppStorage(PhoneNotifications.soundKey) private var notificationSound = false
     @StateObject private var login = LoginItem()  // bukan @State: macro SwiftUI tidak ada di Command Line Tools
 
     var body: some View {
@@ -62,6 +64,16 @@ struct SettingsView: View {
                 Toggle("Tampilkan baterai HP di samping ikon", isOn: $batteryInIcon)
                 Toggle("Jalankan saat login", isOn: Binding(get: { login.enabled }, set: { login.set($0) }))
                 if let error = login.error { Text(error).foregroundStyle(.red).font(.caption) }
+            }
+            Section("Notifikasi HP yang diteruskan") {
+                Toggle("Bunyi juga di Mac", isOn: $notificationSound)
+                if notifications.apps.isEmpty {
+                    Text("Aplikasi muncul di sini setelah mengirim notifikasi pertama.").foregroundStyle(.secondary)
+                }
+                ForEach(notifications.apps.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }, id: \.key) { package, name in
+                    Toggle(name, isOn: Binding(get: { !notifications.blocked.contains(package) },
+                                               set: { notifications.setEnabled($0, package: package) }))
+                }
             }
         }
         .formStyle(.grouped)

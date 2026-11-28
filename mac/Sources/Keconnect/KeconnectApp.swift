@@ -10,6 +10,7 @@ struct KeconnectApp: App {
     @StateObject private var mirror: MirrorController
     @StateObject private var files: FileSender
     @StateObject private var companion: CompanionServer
+    @StateObject private var notifications: PhoneNotifications
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
 
     init() {
@@ -18,7 +19,9 @@ struct KeconnectApp: App {
         _devices = StateObject(wrappedValue: devices)
         let files = FileSender(devices: devices)
         _files = StateObject(wrappedValue: files)
-        _companion = StateObject(wrappedValue: CompanionServer(devices: devices))
+        let notifications = PhoneNotifications()
+        _notifications = StateObject(wrappedValue: notifications)
+        _companion = StateObject(wrappedValue: CompanionServer(devices: devices, notifications: notifications))
         _mirror = StateObject(wrappedValue: MirrorController(devices: devices, files: files))
     }
 
@@ -34,7 +37,7 @@ struct KeconnectApp: App {
                 if battery.charging { Image(systemName: "bolt.fill") }
             }
         }
-        Settings { SettingsView(mirror: mirror) }
+        Settings { SettingsView(mirror: mirror, notifications: notifications) }
     }
 }
 

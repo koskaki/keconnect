@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
+import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -32,6 +34,28 @@ class ConnectionService : Service() {
         var connected by mutableStateOf(false)
             private set
 
+        @Volatile private var writer: BufferedWriter? = null
+        private val ids = AtomicInteger()
+        // Satu thread pengirim: pemanggil (mis. NotificationListener) jalan di main thread, jaringan tidak boleh di sana.
+        private val sender = Executors.newSingleThreadExecutor()
+
+        /** Kirim pesan ke Mac bila tersambung; bila tidak, pesan dibuang. */
+        fun send(message: JSONObject) {
+            sender.execute { writer?.let { write(it, message) } }
+        }
+
+        private fun write(out: BufferedWriter, message: JSONObject) {
+            try {
+                synchronized(out) {
+                    out.write(message.put("id", ids.incrementAndGet()).toString())
+                    out.write("\n")
+                    out.flush()
+                }
+            } catch (_: IOException) {
+                // Sambungan putus: thread sambungan akan menyadarinya dan menyambung ulang.
+            }
+        }
+
         fun token(context: Context): String? =
             context.getSharedPreferences("keconnect", MODE_PRIVATE).getString("token", null)
 
@@ -41,7 +65,6 @@ class ConnectionService : Service() {
     }
 
     private var worker: Thread? = null
-    private val ids = AtomicInteger()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -92,7 +115,7 @@ class ConnectionService : Service() {
             socket.soTimeout = 60_000
             val out = socket.getOutputStream().bufferedWriter()
             val input = socket.getInputStream().bufferedReader()
-            send(out, JSONObject()
+            write(out, JSONObject()
                 .put("type", "hello")
                 .put("token", token)
                 .put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
@@ -100,23 +123,26 @@ class ConnectionService : Service() {
                 .put("version", packageManager.getPackageInfo(packageName, 0).versionName))
             val reply = JSONObject(input.readLine() ?: throw IOException("ditolak Mac"))
             if (reply.optString("type") != "hello.ok") throw IOException("ditolak Mac")
+            writer = out
             setConnected(true)
-            while (true) {
-                val line = try {
-                    input.readLine()
-                } catch (e: SocketTimeoutException) {
-                    throw IOException("Mac diam", e)
-                } ?: return
-                // Part 14+: tangani pesan dari Mac di sini. Sekarang hanya "ping".
-                if (JSONObject(line).optString("type") == "ping") continue
+            try {
+                readLoop(input)
+            } finally {
+                writer = null
             }
         }
     }
 
-    private fun send(out: BufferedWriter, message: JSONObject) {
-        out.write(message.put("id", ids.incrementAndGet()).toString())
-        out.write("\n")
-        out.flush()
+    private fun readLoop(input: BufferedReader) {
+        while (true) {
+            val line = try {
+                input.readLine()
+            } catch (e: SocketTimeoutException) {
+                throw IOException("Mac diam", e)
+            } ?: return
+            // Part 15+: tangani pesan dari Mac di sini. Sekarang hanya "ping".
+            if (JSONObject(line).optString("type") == "ping") continue
+        }
     }
 
     private fun setConnected(value: Boolean) {

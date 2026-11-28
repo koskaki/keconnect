@@ -10,8 +10,8 @@ android {
         applicationId = "com.keconnect.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1  // naikkan setiap rilis: Mac memasang ulang bila versi di HP lebih lama
-        versionName = "0.13"
+        versionCode = 2  // naikkan setiap rilis: Mac memasang ulang bila versi di HP lebih lama
+        versionName = "0.14"
     }
     buildFeatures { compose = true }
 }

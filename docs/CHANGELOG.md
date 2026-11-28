@@ -99,3 +99,11 @@ Catatan setiap part yang sudah selesai dan dites.
 - `scripts/build-android.sh` → APK + `companion-version` ke `mac/Resources/`, dibundel `build-mac.sh`.
 - Emoji dihapus dari teks aplikasi (menu, layar HP); petir baterai memakai simbol `bolt.fill`.
 - Dites: aktif lewat USB, Wi-Fi, dan setelah HP dikunci.
+
+## Part 14 — Notifikasi HP muncul di Mac (28 November 2026)
+- Android `NotificationListener`: kirim `notification.posted` (key, paket, nama aplikasi, judul, teks maks 2000 huruf, ikon aplikasi 96 px base64) dan `notification.removed`. Dilewati: Keconnect sendiri, notifikasi berjalan/foreground/progres, ringkasan grup, isi yang tidak berubah.
+- `ConnectionService.send`: satu thread pengirim (listener jalan di main thread). Izin `QUERY_ALL_PACKAGES` untuk nama/ikon aplikasi. Layar HP: baris "Akses notifikasi". Versi APK 2.
+- Mac: `cmd notification allow_listener` otomatis. `PhoneNotifications`: notifikasi macOS (judul, nama aplikasi, isi, ikon sebagai lampiran), dikelompokkan per aplikasi, identifier = key HP (diperbarui/dihapus ikut HP).
+- Pengaturan: daftar aplikasi HP yang diteruskan (centang), "Bunyi juga di Mac" (bawaan mati, HP sudah berbunyi).
+- `README.md` dengan daftar sumber referensi.
+- Dites: notifikasi WhatsApp muncul di Mac.

@@ -29,8 +29,11 @@ final class CompanionServer: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: Self.tokensKey) }
     }
 
-    init(devices: DeviceManager) {
+    private let notifications: PhoneNotifications
+
+    init(devices: DeviceManager, notifications: PhoneNotifications) {
         self.devices = devices
+        self.notifications = notifications
         startListener()
         phonesWatch = devices.$phones.sink { [weak self] phones in
             DispatchQueue.main.async { self?.phonesChanged(phones) }
@@ -91,7 +94,8 @@ final class CompanionServer: ObservableObject {
         }
         setup[id] = "menyambung…"
         _ = await shell("dumpsys deviceidle whitelist +\(Self.package)")
-        _ = await shell("pm grant \(Self.package) android.permission.POST_NOTIFICATIONS")  // Android 12 ke bawah: diabaikan
+        _ = await shell("pm grant \(Self.package) android.permission.POST_NOTIFICATIONS")
+        _ = await shell("cmd notification allow_listener \(Self.package)/\(Self.package).NotificationListener")  // Android 12 ke bawah: diabaikan
         // Token = UUID (huruf, angka, '-'), aman di baris perintah shell.
         let started = await shell("am start-foreground-service -n \(Self.package)/.ConnectionService --es token \(token)")
         if started.output.contains("Error") { setup[id] = "gagal menjalankan: \(started.output)" }
@@ -157,7 +161,8 @@ final class CompanionServer: ObservableObject {
             log.info("Aplikasi HP tersambung")
             return
         }
-        // Part 14+: pesan dari HP (notifikasi, dll.) ditangani di sini.
+        guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
+        notifications.handle(message)
     }
 }
 
