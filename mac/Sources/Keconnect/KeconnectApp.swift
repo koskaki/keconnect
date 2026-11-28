@@ -73,6 +73,7 @@ struct MenuContent: View {
                 mirror.toggle(adb: devices.adb, serial: phone.serial, title: phone.name ?? "HP")
             }
             Button("Kirim File ke HP…") { files.choose() }
+            Button("Buka Link di HP") { companion.openClipboardLinkOnPhone(serial: phone.serial) }
         }
         if let status = files.status { Text(status) }
         Toggle("Suara HP di Mac", isOn: $audio)

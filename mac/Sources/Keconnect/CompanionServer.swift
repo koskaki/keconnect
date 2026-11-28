@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KeconnectCore
 import Network
 
@@ -30,6 +30,7 @@ final class CompanionServer: ObservableObject {
     }
 
     private let notifications: PhoneNotifications
+    private let shares = ShareReceiver()
 
     init(devices: DeviceManager, notifications: PhoneNotifications) {
         self.devices = devices
@@ -117,6 +118,22 @@ final class CompanionServer: ObservableObject {
         }
     }
 
+    /// Menu "Buka Link di HP": link http(s) dari clipboard Mac → browser HP.
+    func openClipboardLinkOnPhone(serial: String) {
+        guard let url = NSPasteboard.general.string(forType: .string).flatMap(singleWebURL) else {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "Tidak ada link di clipboard"
+            alert.informativeText = "Salin link (http atau https) di Mac dulu, lalu pilih menu ini lagi."
+            alert.runModal()
+            return
+        }
+        Task {
+            _ = await devices.adb.run(["-s", serial, "shell",
+                "am start -a android.intent.action.VIEW -d \(shellQuote(url.absoluteString))"])
+        }
+    }
+
     // MARK: Server
 
     private func startListener() {
@@ -153,6 +170,7 @@ final class CompanionServer: ObservableObject {
             guard let self, let ended = self.connections.removeValue(forKey: key) else { return }
             if let id = ended.phoneID, !self.connections.values.contains(where: { $0.phoneID == id }) {
                 self.active.remove(id)
+                self.shares.abort(phone: id)
             }
         }
         connection.start()
@@ -179,7 +197,11 @@ final class CompanionServer: ObservableObject {
         }
         guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
         guard let id = connection.phoneID else { return }
-        notifications.handle(message, from: id)
+        if (message["type"] as? String)?.hasPrefix("share.") == true {
+            shares.handle(message, from: id)
+        } else {
+            notifications.handle(message, from: id)
+        }
     }
 }
 

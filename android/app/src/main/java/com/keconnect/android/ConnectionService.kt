@@ -44,16 +44,21 @@ class ConnectionService : Service() {
             sender.execute { writer?.let { write(it, message) } }
         }
 
-        private fun write(out: BufferedWriter, message: JSONObject) {
-            try {
-                synchronized(out) {
-                    out.write(message.put("id", ids.incrementAndGet()).toString())
-                    out.write("\n")
-                    out.flush()
-                }
-            } catch (_: IOException) {
-                // Sambungan putus: thread sambungan akan menyadarinya dan menyambung ulang.
+        /** Kirim langsung dari thread pemanggil (jangan dari main thread). false = tidak tersambung atau putus. */
+        fun sendBlocking(message: JSONObject): Boolean {
+            val out = writer ?: return false
+            return write(out, message) && writer === out
+        }
+
+        private fun write(out: BufferedWriter, message: JSONObject): Boolean = try {
+            synchronized(out) {
+                out.write(message.put("id", ids.incrementAndGet()).toString())
+                out.write("\n")
+                out.flush()
             }
+            true
+        } catch (_: IOException) {
+            false  // sambungan putus: thread sambungan akan menyadarinya dan menyambung ulang
         }
 
         fun token(context: Context): String? =
@@ -73,6 +78,10 @@ class ConnectionService : Service() {
             getSharedPreferences("keconnect", MODE_PRIVATE).edit().putString("token", it).apply()
         }
         showNotification()
+        if (intent?.action == ShareSender.ACTION) {
+            ShareSender.send(this, intent)  // izin baca file ikut intent ini selama layanan hidup
+            return START_STICKY
+        }
         val running = worker
         if (running == null) {
             worker = Thread(::loop, "keconnect-connection").also { it.start() }

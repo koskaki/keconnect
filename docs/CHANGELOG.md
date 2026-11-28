@@ -116,3 +116,10 @@ Catatan setiap part yang sudah selesai dan dites.
 - Nada notifikasi bawaan HP didekode di HP (MediaCodec → WAV) dan disimpan di `~/Library/Sounds/Keconnect-HP.wav`. Nada khusus per aplikasi tidak bisa dibaca.
 - Teks "tidak ada HP" di menu dipersingkat agar menu tidak melebar. APK versi 4.
 - Dites: balas WhatsApp dan hapus dua arah berhasil.
+
+## Part 16 — Kirim ke Mac & buka link (28 November 2026)
+- Android `ShareActivity` (target Share "Kirim ke Mac", tanpa tampilan): izin baca file diteruskan ke `ConnectionService` lewat clipData. `ShareSender`: `share.text`, atau `share.file.begin/chunk/end` dengan potongan 64 KB base64 dari thread sendiri (notifikasi tetap bisa lewat di sela potongan), progres di notifikasi HP. Tidak crash bila file tidak boleh dibaca. APK versi 6.
+- Mac `ShareReceiver`: file ke `~/Downloads/Keconnect/` (nama aman via `safeFileName`, dites; nama ganda jadi "(2)"; ditulis ke `.part` lalu dipindah; dibuang bila HP putus atau kelebihan ukuran). Notifikasi "Diterima dari HP" + "Tampilkan di Finder". Link tunggal http(s) → browser (`singleWebURL`, dites); teks lain → clipboard.
+- Menu "Buka Link di HP": link dari clipboard Mac → `am start -a android.intent.action.VIEW`.
+- Lint Android: `QUERY_ALL_PACKAGES` ditandai sengaja (bukan aplikasi Play Store).
+- Dites: foto, link Chrome, dan buka link di HP berhasil.

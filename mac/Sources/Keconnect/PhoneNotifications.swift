@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import UserNotifications
 
 /// Notifikasi HP (dari aplikasi pendamping) → notifikasi asli macOS. Aplikasi bisa dimatikan satu per satu di Pengaturan.
@@ -6,6 +6,8 @@ import UserNotifications
 final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     private static let appsKey = "phoneApps", blockedKey = "blockedPhoneApps"
     static let soundKey = "phoneNotificationSound", enabledKey = "phoneNotificationsEnabled"
+    /// Notifikasi "Diterima dari HP" (ShareReceiver) dengan tombol Tampilkan di Finder.
+    static let receivedCategory = "received"
     /// Nada notifikasi bawaan HP, dikirim HP setiap tersambung. ~/Library/Sounds dibaca macOS untuk UNNotificationSound(named:).
     private static let soundName = "Keconnect-HP.wav"
     private static let soundFile = FileManager.default.homeDirectoryForCurrentUser
@@ -27,6 +29,11 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
     override init() {
         super.init()
         center.delegate = self
+        categories[Self.receivedCategory] = UNNotificationCategory(
+            identifier: Self.receivedCategory,
+            actions: [UNNotificationAction(identifier: "reveal", title: "Tampilkan di Finder", options: [.foreground])],
+            intentIdentifiers: [])
+        center.setNotificationCategories(Set(categories.values))
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
@@ -115,6 +122,11 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
         let action = response.actionIdentifier
         let text = (response as? UNTextInputNotificationResponse)?.userText
         completionHandler()
+        if let paths = info["reveal"] as? [String] {  // file dari HP: klik atau tombol → tampilkan di Finder
+            guard action != UNNotificationDismissActionIdentifier else { return }
+            Task { @MainActor in NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) }) }
+            return
+        }
         guard let key = info["key"] as? String, let phone = info["phone"] as? String else { return }  // bukan notifikasi HP
         let message: [String: Any]
         if action == UNNotificationDismissActionIdentifier {

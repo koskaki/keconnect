@@ -149,4 +149,14 @@ do {
     cek(installedVersionCode(fromDumpsys: "Unable to find package: com.keconnect.android") == nil, "pendamping: belum terpasang")
 }
 
+// --- kirim ke Mac ---
+do {
+    cek(safeFileName("IMG_001.jpg") == "IMG_001.jpg", "terima file: nama biasa")
+    cek(safeFileName("../../.ssh/authorized_keys") == "authorized_keys", "terima file: tanpa folder")
+    cek(safeFileName("..") == "file" && safeFileName("") == "file" && safeFileName(".bashrc") == "bashrc", "terima file: nama kosong/tersembunyi")
+    cek(singleWebURL(" https://example.com/a?b=1 \n")?.host == "example.com", "link: dibuka di browser")
+    cek(singleWebURL("lihat https://example.com") == nil, "link: teks campuran jadi teks")
+    cek(singleWebURL("javascript:alert(1)") == nil && singleWebURL("file:///etc/passwd") == nil, "link: hanya http(s)")
+}
+
 exit(gagal == 0 ? 0 : 1)
