@@ -74,6 +74,11 @@ struct MenuContent: View {
             }
             Button("Kirim File ke HP…") { files.choose() }
             Button("Buka Link di HP") { companion.openClipboardLinkOnPhone(serial: phone.serial) }
+            if companion.isActive(serial: phone.serial) {
+                Button(companion.isRinging(serial: phone.serial) ? "Hentikan Bunyi HP" : "Bunyikan HP") {
+                    companion.toggleRing(serial: phone.serial)
+                }
+            }
         }
         if let status = files.status { Text(status) }
         Toggle("Suara HP di Mac", isOn: $audio)

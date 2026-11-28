@@ -69,6 +69,10 @@ class MainActivity : ComponentActivity() {
             Permission("Akses notifikasi (teruskan ke Mac)", notificationAccess()) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
+            Permission("Angkat/tolak telepon dari Mac", callsAllowed()) {
+                requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS), 2)
+            }
+            Text("Suara telepon tetap di HP atau earphone.", style = MaterialTheme.typography.bodySmall)
             Permission("Tetap jalan di latar (penghemat baterai)", batteryExempt()) {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }
@@ -92,6 +96,9 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun notificationAccess() = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+
+    private fun callsAllowed() = listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS)
+        .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     private fun batteryExempt() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 

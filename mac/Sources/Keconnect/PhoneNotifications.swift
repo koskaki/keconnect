@@ -8,6 +8,7 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
     static let soundKey = "phoneNotificationSound", enabledKey = "phoneNotificationsEnabled"
     /// Notifikasi "Diterima dari HP" (ShareReceiver) dengan tombol Tampilkan di Finder.
     static let receivedCategory = "received"
+    private static let callCategory = "call"
     /// Nada notifikasi bawaan HP, dikirim HP setiap tersambung. ~/Library/Sounds dibaca macOS untuk UNNotificationSound(named:).
     private static let soundName = "Keconnect-HP.wav"
     private static let soundFile = FileManager.default.homeDirectoryForCurrentUser
@@ -33,6 +34,11 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
             identifier: Self.receivedCategory,
             actions: [UNNotificationAction(identifier: "reveal", title: "Tampilkan di Finder", options: [.foreground])],
             intentIdentifiers: [])
+        categories[Self.callCategory] = UNNotificationCategory(
+            identifier: Self.callCategory,
+            actions: [UNNotificationAction(identifier: "answer", title: "Angkat", options: []),
+                      UNNotificationAction(identifier: "decline", title: "Tolak", options: [.destructive])],
+            intentIdentifiers: [])
         center.setNotificationCategories(Set(categories.values))
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
@@ -45,6 +51,19 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
     func handle(_ message: [String: Any], from phoneID: String) {
         switch message["type"] as? String {
         case "notification.posted": posted(message, from: phoneID)
+        case "call.incoming":
+            guard let key = message["key"] as? String,
+                  UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true else { return }
+            let content = UNMutableNotificationContent()
+            let caller = message["caller"] as? String ?? ""
+            content.title = caller.isEmpty ? "Panggilan masuk" : "Panggilan dari \(caller)"
+            content.body = "Suara telepon tetap di HP atau earphone."
+            content.categoryIdentifier = Self.callCategory
+            content.userInfo = ["call": true, "phone": phoneID]
+            content.sound = .default
+            center.add(UNNotificationRequest(identifier: "call:" + key, content: content, trigger: nil))
+        case "call.ended":
+            if let key = message["key"] as? String { center.removeDeliveredNotifications(withIdentifiers: ["call:" + key]) }
         case "apps":
             for app in message["apps"] as? [[String: Any]] ?? [] {
                 if let package = app["package"] as? String, let name = app["app"] as? String, apps[package] != name { apps[package] = name }
@@ -125,6 +144,11 @@ final class PhoneNotifications: NSObject, ObservableObject, UNUserNotificationCe
         if let paths = info["reveal"] as? [String] {  // file dari HP: klik atau tombol → tampilkan di Finder
             guard action != UNNotificationDismissActionIdentifier else { return }
             Task { @MainActor in NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) }) }
+            return
+        }
+        if info["call"] as? Bool == true, let phone = info["phone"] as? String {
+            guard action == "answer" || action == "decline" else { return }
+            Task { @MainActor in self.send(phone, ["type": "call.\(action)"]) }
             return
         }
         guard let key = info["key"] as? String, let phone = info["phone"] as? String else { return }  // bukan notifikasi HP

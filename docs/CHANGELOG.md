@@ -123,3 +123,9 @@ Catatan setiap part yang sudah selesai dan dites.
 - Menu "Buka Link di HP": link dari clipboard Mac → `am start -a android.intent.action.VIEW`.
 - Lint Android: `QUERY_ALL_PACKAGES` ditandai sengaja (bukan aplikasi Play Store).
 - Dites: foto, link Chrome, dan buka link di HP berhasil.
+
+## Part 17 — Bunyikan HP & panggilan masuk (28 November 2026)
+- Android `PhoneActions`: `ring.start` → nada alarm (`USAGE_ALARM`, looping, volume alarm maks lalu dikembalikan), berhenti setelah 30 dtk / `ring.stop` / ketuk notifikasi HP, lalu kirim `ring.stopped`. `call.answer`/`call.decline` → `TelecomManager.acceptRingingCall()` / `endCall()`.
+- Android `NotificationListener`: notifikasi kategori panggilan + status berdering (`TelephonyManager.callState`) → `call.incoming` (nama/nomor dari judul); diangkat/selesai → `call.ended`. Izin `READ_PHONE_STATE`, `ANSWER_PHONE_CALLS` (diberikan Mac lewat `pm grant`, atau dari layar HP). APK versi 7.
+- Mac: notifikasi "Panggilan dari …" dengan tombol Angkat/Tolak; menu "Bunyikan HP" / "Hentikan Bunyi HP".
+- Dites: bunyikan HP saat senyap, tolak dan angkat telepon dari Mac.

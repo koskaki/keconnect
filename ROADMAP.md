@@ -61,8 +61,8 @@ M4 Kamera & polesan     18 → 19 → 20 (opsional)
 | 14 | Notifikasi HP muncul di Mac | Android + Mac | ✅ |
 | 15 | Balas & tutup notifikasi dari Mac | Android + Mac | ✅ |
 | 16 | Kirim ke Mac & buka link | Android + Mac | ✅ |
-| 17 | Bunyikan HP & panggilan masuk | Android + Mac | 🟨 |
-| 18 | Kamera HP untuk OBS/Zoom | Mac | ⬜ |
+| 17 | Bunyikan HP & panggilan masuk | Android + Mac | ✅ |
+| 18 | Kamera HP untuk OBS/Zoom | Mac | 🟨 |
 | 19 | Wizard setup & polesan | Mac + Android | ⬜ |
 | 20 | Eksperimen (opsional) | Mac + Android | ⬜ |
 

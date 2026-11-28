@@ -16,6 +16,8 @@ final class CompanionServer: ObservableObject {
     @Published private(set) var setup: [String: String] = [:]
     /// Serial adb → id HP. Serial Wi-Fi (ip:5555) dan USB menunjuk ke HP yang sama.
     @Published private(set) var hardwareID: [String: String] = [:]
+    /// id HP yang sedang dibunyikan dari Mac.
+    @Published private(set) var ringing: Set<String> = []
 
     private let devices: DeviceManager
     private var listener: NWListener?
@@ -103,6 +105,9 @@ final class CompanionServer: ObservableObject {
         setup[id] = "menyambung…"
         _ = await shell("dumpsys deviceidle whitelist +\(Self.package)")
         _ = await shell("pm grant \(Self.package) android.permission.POST_NOTIFICATIONS")
+        for permission in ["READ_PHONE_STATE", "ANSWER_PHONE_CALLS"] {  // angkat/tolak telepon dari Mac
+            _ = await shell("pm grant \(Self.package) android.permission.\(permission)")
+        }
         _ = await shell("cmd notification allow_listener \(Self.package)/\(Self.package).NotificationListener")  // Android 12 ke bawah: diabaikan
         // Token = UUID (huruf, angka, '-'), aman di baris perintah shell.
         let started = await shell("am start-foreground-service -n \(Self.package)/.ConnectionService --es token \(token)")
@@ -116,6 +121,22 @@ final class CompanionServer: ObservableObject {
             self.prepared.remove(serial)
             self.phonesChanged(self.devices.phones)
         }
+    }
+
+    func isActive(serial: String) -> Bool { hardwareID[serial].map(active.contains) ?? false }
+    func isRinging(serial: String) -> Bool { hardwareID[serial].map(ringing.contains) ?? false }
+
+    /// Menu "Bunyikan HP": bunyi keras 30 detik (HP berhenti sendiri dan mengabari), atau hentikan.
+    func toggleRing(serial: String) {
+        guard let id = hardwareID[serial], let connection = connections.values.first(where: { $0.phoneID == id }) else { return }
+        if ringing.contains(id) {
+            connection.send(["type": "ring.stop"])
+            ringing.remove(id)
+            return
+        }
+        connection.send(["type": "ring.start"])
+        ringing.insert(id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 31) { [weak self] in self?.ringing.remove(id) }
     }
 
     /// Menu "Buka Link di HP": link http(s) dari clipboard Mac → browser HP.
@@ -197,7 +218,9 @@ final class CompanionServer: ObservableObject {
         }
         guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
         guard let id = connection.phoneID else { return }
-        if (message["type"] as? String)?.hasPrefix("share.") == true {
+        if message["type"] as? String == "ring.stopped" {
+            ringing.remove(id)
+        } else if (message["type"] as? String)?.hasPrefix("share.") == true {
             shares.handle(message, from: id)
         } else {
             notifications.handle(message, from: id)

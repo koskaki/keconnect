@@ -78,6 +78,10 @@ class ConnectionService : Service() {
             getSharedPreferences("keconnect", MODE_PRIVATE).edit().putString("token", it).apply()
         }
         showNotification()
+        if (intent?.action == PhoneActions.ACTION_STOP_RING) {
+            PhoneActions.stopRing(this)
+            return START_STICKY
+        }
         if (intent?.action == ShareSender.ACTION) {
             ShareSender.send(this, intent)  // izin baca file ikut intent ini selama layanan hidup
             return START_STICKY
@@ -154,7 +158,9 @@ class ConnectionService : Service() {
                 throw IOException("Mac diam", e)
             } ?: return
             val message = JSONObject(line)
-            if (message.optString("type").startsWith("notification.")) NotificationListener.handle(message)
+            val type = message.optString("type")
+            if (type.startsWith("notification.")) NotificationListener.handle(message)
+            if (type.startsWith("ring.") || type.startsWith("call.")) PhoneActions.handle(this, message)
         }
     }
 

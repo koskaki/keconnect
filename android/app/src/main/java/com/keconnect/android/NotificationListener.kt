@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telephony.TelephonyManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
@@ -44,6 +45,7 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification
+        if (n.category == Notification.CATEGORY_CALL) return call(sbn)
         // Lewati: Keconnect sendiri, notifikasi berjalan (musik, download, layanan), ringkasan grup (isinya sudah dikirim per pesan).
         if (sbn.packageName == packageName || sbn.isOngoing ||
             n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
@@ -109,7 +111,27 @@ class NotificationListener : NotificationListenerService() {
         }
     }
 
+    /** key notifikasi panggilan yang sedang berdering (sudah dikabarkan ke Mac). */
+    private val ringing = HashSet<String>()
+
+    /** Notifikasi dialer: berdering → `call.incoming` (nama/nomor dari judulnya); diangkat/selesai → `call.ended`. */
+    private fun call(sbn: StatusBarNotification) {
+        val isRinging = try {
+            @Suppress("DEPRECATION")
+            getSystemService(TelephonyManager::class.java).callState == TelephonyManager.CALL_STATE_RINGING
+        } catch (_: SecurityException) {
+            false  // izin status telepon belum ada
+        }
+        if (isRinging && ringing.add(sbn.key)) {
+            val caller = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            ConnectionService.send(JSONObject().put("type", "call.incoming").put("key", sbn.key).put("caller", caller))
+        } else if (!isRinging && ringing.remove(sbn.key)) {
+            ConnectionService.send(JSONObject().put("type", "call.ended").put("key", sbn.key))
+        }
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (ringing.remove(sbn.key)) ConnectionService.send(JSONObject().put("type", "call.ended").put("key", sbn.key))
         active.remove(sbn.key)
         if (sent.remove(sbn.key) != null) {
             ConnectionService.send(JSONObject().put("type", "notification.removed").put("key", sbn.key))
