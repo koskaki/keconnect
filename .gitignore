@@ -12,3 +12,4 @@ android/local.properties
 third_party/scrcpy/scrcpy-server
 # Lokal
 .claude/settings.local.json
+mac/Resources/companion-version

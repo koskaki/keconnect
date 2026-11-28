@@ -136,4 +136,17 @@ do {
     cek(installError("adb: failed to install x.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]")?.contains("Instal via USB") == true, "instal: Xiaomi menolak")
 }
 
+// --- aplikasi pendamping ---
+do {
+    let tokens = ["HP1": "rahasia-1", "HP2": "rahasia-2"]
+    cek(companionAuth(hello: Data(#"{"type":"hello","id":1,"token":"rahasia-2"}"#.utf8), tokens: tokens) == "HP2", "pendamping: token benar diterima")
+    cek(companionAuth(hello: Data(#"{"type":"hello","id":1}"#.utf8), tokens: tokens) == nil, "pendamping: tanpa token ditolak")
+    cek(companionAuth(hello: Data(#"{"type":"hello","id":1,"token":"rahasia-3"}"#.utf8), tokens: tokens) == nil, "pendamping: token salah ditolak")
+    cek(companionAuth(hello: Data(#"{"type":"hello","id":1,"token":""}"#.utf8), tokens: ["X": ""]) == nil, "pendamping: token kosong ditolak")
+    cek(companionAuth(hello: Data(#"{"type":"ping","token":"rahasia-1"}"#.utf8), tokens: tokens) == nil, "pendamping: bukan hello ditolak")
+    cek(companionAuth(hello: Data("bukan json".utf8), tokens: tokens) == nil, "pendamping: sampah ditolak")
+    cek(installedVersionCode(fromDumpsys: "  Packages:\n    versionCode=12 minSdk=26 targetSdk=36\n") == 12, "pendamping: versi terpasang")
+    cek(installedVersionCode(fromDumpsys: "Unable to find package: com.keconnect.android") == nil, "pendamping: belum terpasang")
+}
+
 exit(gagal == 0 ? 0 : 1)

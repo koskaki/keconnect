@@ -55,7 +55,7 @@ final class FileSender: NSObject, ObservableObject, NSWindowDelegate, NSDragging
             if let error { failed.append("\(url.lastPathComponent): \(error)") } else { done.append(url.lastPathComponent) }
         }
         if !done.isEmpty {
-            status = "✓ Terkirim ke \(phoneName): \(done.count == 1 ? done[0] : "\(done.count) item")"
+            status = "Terkirim ke \(phoneName): \(done.count == 1 ? done[0] : "\(done.count) item")"
             notify("Terkirim ke \(phoneName)", done.joined(separator: ", "))
         }
         if !failed.isEmpty {

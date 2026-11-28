@@ -90,3 +90,12 @@ Catatan setiap part yang sudah selesai dan dites.
 - Progres di menu dari ukuran file di HP (`du -sk` tiap detik, karena adb tidak menampilkan progres tanpa terminal). Notifikasi macOS "Terkirim ke …" / "Gagal …".
 - `.apk` → "Instal di HP?" → `adb install -r`, pesan ramah untuk penolakan Xiaomi (`installError`, dites). Nama file dikutip aman untuk `adb shell` (`shellQuote`, dites).
 - Dites: kirim file berhasil.
+
+## Part 13 — Aplikasi Android pendamping (kerangka) (28 November 2026)
+- `android/`: Gradle Kotlin + Compose (AGP 9.5.2, Kotlin 2.2.10, versi disamakan dengan cache Android Studio), minSdk 26, JSON memakai `org.json` bawaan Android.
+- `ConnectionService` (foreground `connectedDevice`): konek ke 127.0.0.1:27200, kirim `hello` + token, tunggu `hello.ok`; Mac kirim `ping` tiap 20 dtk, diam 60 dtk = sambung ulang (jeda 1 dtk sampai 60 dtk). Mulai saat boot.
+- Layar HP: status sambungan dan izin (notifikasi, penghemat baterai, Autostart Xiaomi).
+- Mac `CompanionServer`: `NWListener` hanya 127.0.0.1:27200, token rahasia per HP (`ro.serialno`) di `UserDefaults`; hello tanpa token/salah, baris > 4 KB, atau diam 5 dtk ditolak (dites). Setiap HP tersambung: `adb reverse`, instal APK bila belum ada/lebih lama, `deviceidle whitelist`, `pm grant POST_NOTIFICATIONS`, `am start-foreground-service --es token`.
+- `scripts/build-android.sh` → APK + `companion-version` ke `mac/Resources/`, dibundel `build-mac.sh`.
+- Emoji dihapus dari teks aplikasi (menu, layar HP); petir baterai memakai simbol `bolt.fill`.
+- Dites: aktif lewat USB, Wi-Fi, dan setelah HP dikunci.

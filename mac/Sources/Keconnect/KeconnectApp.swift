@@ -9,6 +9,7 @@ struct KeconnectApp: App {
     @StateObject private var devices: DeviceManager
     @StateObject private var mirror: MirrorController
     @StateObject private var files: FileSender
+    @StateObject private var companion: CompanionServer
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
 
     init() {
@@ -17,18 +18,20 @@ struct KeconnectApp: App {
         _devices = StateObject(wrappedValue: devices)
         let files = FileSender(devices: devices)
         _files = StateObject(wrappedValue: files)
+        _companion = StateObject(wrappedValue: CompanionServer(devices: devices))
         _mirror = StateObject(wrappedValue: MirrorController(devices: devices, files: files))
     }
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(devices: devices, mirror: mirror, files: files)
+            MenuContent(devices: devices, mirror: mirror, files: files, companion: companion)
         } label: {
             // Ikon status: Wi-Fi, USB, atau tidak ada HP. Baterai opsional di sampingnya.
             let phone = devices.phones.first { $0.state == "device" }
             Image(systemName: phone == nil ? "iphone.slash" : phone!.isWireless ? "iphone.radiowaves.left.and.right" : "cable.connector")
             if batteryInIcon, let battery = devices.battery {
-                Text("\(battery.level)%\(battery.charging ? "⚡" : "")")
+                Text("\(battery.level)%")
+                if battery.charging { Image(systemName: "bolt.fill") }
             }
         }
         Settings { SettingsView(mirror: mirror) }
@@ -40,6 +43,7 @@ struct MenuContent: View {
     @ObservedObject var devices: DeviceManager
     @ObservedObject var mirror: MirrorController
     @ObservedObject var files: FileSender
+    @ObservedObject var companion: CompanionServer
     @AppStorage(MirrorController.audioKey) private var audio = true
     @AppStorage(ClipboardSync.key) private var clipboard = true
     @Environment(\.openSettings) private var openSettings
@@ -54,8 +58,11 @@ struct MenuContent: View {
                 Text("Android \(version)")
             }
         }
+        if let phone = devices.phones.first(where: { $0.state == "device" }) {
+            Text(companion.statusText(serial: phone.serial))
+        }
         if let battery = devices.battery {
-            Text("Baterai \(battery.level)%\(battery.charging ? " ⚡ mengisi daya" : "")")
+            Text("Baterai \(battery.level)%\(battery.charging ? ", sedang diisi" : "")")
         }
         Divider()
         if let phone = devices.phones.first(where: { $0.state == "device" }) {

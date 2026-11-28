@@ -19,6 +19,13 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp ../third_party/scrcpy/scrcpy-server "$APP/Contents/Resources/scrcpy-server"
 cp ../third_party/scrcpy/VERSION "$APP/Contents/Resources/scrcpy-version"
 
+# Aplikasi pendamping Android (dibuat oleh build-android.sh). Tanpa ini Keconnect tetap jalan, hanya tidak memasang APK.
+if [ -f Resources/Keconnect-companion.apk ]; then
+    cp Resources/Keconnect-companion.apk Resources/companion-version "$APP/Contents/Resources/"
+else
+    echo "⚠️  APK pendamping belum ada (jalankan ./scripts/build-android.sh dulu)"
+fi
+
 # adb dibundel agar aplikasi tidak bergantung pada Android Studio. Ambil bagian arm64 saja (lebih kecil).
 ADB_SRC="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 [ -x "$ADB_SRC" ] || { echo "❌ adb tidak ditemukan di $ADB_SRC. Jalankan ./scripts/check-env.sh"; exit 1; }
