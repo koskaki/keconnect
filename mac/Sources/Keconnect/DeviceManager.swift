@@ -4,6 +4,8 @@ import KeconnectCore
 
 struct Phone: Identifiable {
     let serial: String
+    /// Nomor seri asli: sama untuk USB dan Wi-Fi dari HP yang sama.
+    let phoneID: String
     let state: String
     let isWireless: Bool
     var name: String?
@@ -41,11 +43,59 @@ final class DeviceManager: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: Self.knownKey) }
     }
     private var preparing: Set<String> = []
+
+    /// HP utama: yang dipakai bila lebih dari satu HP tersambung, dan yang dicari lagi lewat Wi-Fi.
+    static let primaryKey = "primaryPhone"
+    @Published private(set) var primaryID = UserDefaults.standard.string(forKey: primaryKey)
+    private static let namesKey = "phoneNames"
+    private var names: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: Self.namesKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Self.namesKey) }
+    }
+    private var lastEntries: [DeviceEntry] = []
+
+    /// HP yang diputus dari aplikasi HP: tidak dipakai Mac sampai "Sambungkan lagi" (di HP atau di menu Mac).
+    private static let pausedKey = "pausedPhones"
+    @Published private(set) var paused = Set(UserDefaults.standard.stringArray(forKey: pausedKey) ?? [])
+    func setPaused(_ id: String, _ value: Bool) {
+        if value { paused.insert(id) } else { paused.remove(id) }
+        UserDefaults.standard.set(Array(paused), forKey: Self.pausedKey)
+        update(lastEntries)
+    }
+    func name(of id: String) -> String { names[id] ?? "HP" }
+
+    /// HP yang pernah tersambung (untuk Pengaturan → HP saya).
+    var remembered: [(id: String, name: String)] {
+        Set(known.keys).union(names.keys).sorted().map { ($0, names[$0] ?? "HP \($0)") }
+    }
+    /// Jumlah HP berbeda yang siap dipakai sekarang (USB + Wi-Fi dari HP yang sama dihitung satu).
+    var readyCount: Int { Set(phones.filter { $0.state == "device" }.map(\.phoneID)).count }
+
+    func setPrimary(_ id: String) {
+        primaryID = id
+        UserDefaults.standard.set(id, forKey: Self.primaryKey)
+        update(lastEntries)
+        reconnectNow()
+    }
+
+    /// Hapus HP dari daftar dan putus jalur Wi-Fi-nya. Izin Wireless debugging di sisi HP hanya bisa dihapus dari HP.
+    func forget(_ id: String) {
+        objectWillChange.send()
+        let ip = known[id]
+        known[id] = nil
+        names[id] = nil
+        if primaryID == id { primaryID = nil; UserDefaults.standard.removeObject(forKey: Self.primaryKey) }
+        Task {
+            for phone in phones where phone.phoneID == id && phone.isWireless { _ = await adb.run(["disconnect", phone.serial]) }
+            if let ip { _ = await adb.run(["disconnect", "\(ip):5555"]) }
+        }
+    }
     private var reconnectTask: Task<Void, Never>?
     private var wakeWatch: Any?
     private let network = NWPathMonitor()
 
     init() {
+        if primaryID == nil, let only = known.keys.first, known.count == 1 { primaryID = only; UserDefaults.standard.set(only, forKey: Self.primaryKey) }  // dari versi lama
         // adb server harus dinyalakan oleh Keconnect sendiri: izin "Jaringan Lokal" macOS mengikuti siapa yang
         // menyalakannya. Server sisa dari Terminal tidak punya izin itu → `adb connect` gagal "No route to host".
         Task { [adb] in
@@ -87,9 +137,10 @@ final class DeviceManager: ObservableObject {
         startReconnect()
     }
 
-    /// Tidak ada HP siap → coba `adb connect` ke IP terakhir, jeda 2, 4, 8 … maks 30 detik.
+    /// Tidak ada HP siap → coba `adb connect` ke IP terakhir, jeda 2, 4, 8 … maks 10 detik.
+    /// Gagal di port 5555 (mis. HP habis restart) → coba alamat Wireless debugging yang diumumkan HP lewat mDNS.
     private func startReconnect() {
-        guard reconnectTask == nil, !hasPhone, let (usbSerial, ip) = known.first else { return }
+        guard reconnectTask == nil, !hasPhone, primaryID.map({ !paused.contains($0) }) ?? true, let (usbSerial, ip) = known.first(where: { $0.key == primaryID }) ?? known.first else { return }
         // shortcut: satu HP saja (IP dikenal pertama); daftar banyak HP menyusul bila dibutuhkan.
         let address = "\(ip):5555"
         reconnectTask = Task { [weak self] in
@@ -103,7 +154,13 @@ final class DeviceManager: ObservableObject {
                 if self.phones.contains(where: { $0.serial == address && $0.state != "device" }) {
                     _ = await self.adb.run(["disconnect", address])
                 }
-                let result = await self.adb.run(["connect", address])
+                var result = await self.adb.run(["connect", address])
+                if !result.output.contains("connected to"),
+                   let tls = mdnsAddress(fromServices: await self.adb.run(["mdns", "services"]).output,
+                                         type: "_adb-tls-connect._tcp", ip: ip) {
+                    result = await self.adb.run(["connect", tls])
+                    if result.output.contains("connected to") { self.wirelessStatus = nil; break }
+                }
                 if result.output.contains("connected to") {
                     // IP bisa saja sudah dipakai HP orang lain di jaringan yang sama (DHCP) → pastikan ini HP kita.
                     let id = await self.adb.run(["-s", address, "shell", "getprop ro.serialno"])
@@ -115,14 +172,14 @@ final class DeviceManager: ObservableObject {
                     log.warning("Perangkat di \(address, privacy: .public) bukan HP yang dikenal, diputus")
                     _ = await self.adb.run(["disconnect", address])
                     self.wirelessStatus = "Tidak ada HP. Colok kabel sekali."
-                    delay = min(delay * 2, 30)
+                    delay = min(delay * 2, 10)
                     continue
                 }
                 log.info("Sambung Wi-Fi gagal: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines), privacy: .public)")
                 self.wirelessStatus = result.output.contains("refused")
                     ? "Tidak ada HP. Colok kabel sekali."
                     : "Mencari HP lewat Wi-Fi…"
-                delay = min(delay * 2, 30)
+                delay = min(delay * 2, 10)
             }
         }
     }
@@ -134,6 +191,7 @@ final class DeviceManager: ObservableObject {
         defer { preparing.remove(serial) }
         guard let ip = wifiAddress(fromIPRoute: await adb.run(["-s", serial, "shell", "ip route"]).output) else { return }
         known[serial] = ip
+        if primaryID == nil { setPrimary(serial) }  // HP pertama yang dicolok jadi HP utama
         let address = "\(ip):5555"
         // USB dan Wi-Fi sekaligus → pakai USB saja.
         if phones.contains(where: { $0.serial == address }) { _ = await adb.run(["disconnect", address]) }
@@ -145,10 +203,19 @@ final class DeviceManager: ObservableObject {
     }
 
     private func update(_ entries: [DeviceEntry]) {
+        lastEntries = entries
         let old = Set(phones.map(\.serial))
+        let known = known
+        // Banyak tempat memakai HP siap pertama → HP utama didahulukan, lalu USB (lebih cepat dari Wi-Fi).
         phones = entries.map { e in
-            Phone(serial: e.serial, state: e.state, isWireless: e.isWireless,
+            Phone(serial: e.serial, phoneID: phoneID(adbSerial: e.serial, known: known), state: e.state, isWireless: e.isWireless,
                   name: info[e.serial]?.name, androidVersion: info[e.serial]?.version)
+        }
+        .filter { !paused.contains($0.phoneID) }
+        let primary = primaryID
+        phones.sort { a, b in
+            let (pa, pb) = (a.phoneID == primary, b.phoneID == primary)
+            return pa != pb ? pa : !a.isWireless && b.isWireless
         }
         let new = Set(phones.map(\.serial))
         if old != new { log.info("HP tersambung: \(new.count)") }
@@ -171,6 +238,7 @@ final class DeviceManager: ObservableObject {
         let name = lines[0].isEmpty ? "\(lines[1].capitalized) \(lines[2])" : lines[0]
         info[serial] = (name, lines[3])
         if let i = phones.firstIndex(where: { $0.serial == serial }) {
+            names[phones[i].phoneID] = name
             phones[i].name = name
             phones[i].androidVersion = lines[3]
         }

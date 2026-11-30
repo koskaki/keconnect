@@ -118,6 +118,17 @@ do {
     let route = "10.0.0.0/8 dev ccmni1 proto kernel scope link src 10.29.202.248 \n192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.9\n"
     cek(wifiAddress(fromIPRoute: route) == "192.168.1.9", "wireless: IP Wi-Fi, bukan data seluler")
     cek(wifiAddress(fromIPRoute: "10.0.0.0/8 dev ccmni1 proto kernel scope link src 10.2.3.4\n") == nil, "wireless: tanpa Wi-Fi")
+    let mdns = "List of discovered mdns services\nadb-abc-1\t_adb-tls-connect._tcp\t192.168.1.90:41000\nadb-abc-2\t_adb-tls-pairing._tcp\t192.168.1.9:37555\nadb-abc-1\t_adb-tls-connect._tcp\t192.168.1.9:40111\n"
+    cek(mdnsAddress(fromServices: mdns, type: "_adb-tls-connect._tcp", ip: "192.168.1.9") == "192.168.1.9:40111", "wireless debugging: alamat HP kita, bukan .90")
+    cek(mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp") == "192.168.1.9:37555", "wireless debugging: port penyandingan")
+    cek(mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp", name: "keconnect-ABC") == nil
+        && mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp", name: "adb-abc-2") == "192.168.1.9:37555", "wireless debugging: QR cocok nama")
+    let kenal = ["abc123": "192.168.1.9"]
+    cek(phoneID(adbSerial: "abc123", known: kenal) == "abc123", "HP saya: USB")
+    cek(phoneID(adbSerial: "192.168.1.9:5555", known: kenal) == "abc123", "HP saya: Wi-Fi 5555")
+    cek(phoneID(adbSerial: "adb-abc123-Xy9zQ1._adb-tls-connect._tcp", known: [:]) == "abc123", "HP saya: Wireless debugging")
+    cek(phoneID(adbSerial: "10.0.0.5:5555", known: kenal) == "10.0.0.5:5555", "HP saya: tidak dikenal")
+    cek(mdnsAddress(fromServices: "List of discovered mdns services\n", type: "_adb-tls-pairing._tcp") == nil, "wireless debugging: belum ada")
 }
 
 // --- baterai ---

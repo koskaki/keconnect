@@ -33,6 +33,7 @@ enum MirrorQuality: String, CaseIterable, Identifiable {
 
 /// Jendela Pengaturan (⌘, atau menu "Pengaturan…").
 struct SettingsView: View {
+    @ObservedObject var devices: DeviceManager
     @ObservedObject var mirror: MirrorController
     @ObservedObject var camera: CameraController
     @ObservedObject var notifications: PhoneNotifications
@@ -53,6 +54,25 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("HP saya") {
+                let connected = Set(devices.phones.filter { $0.state == "device" }.map(\.phoneID))
+                if devices.remembered.isEmpty { Text("Belum ada HP. Colok HP ke Mac sekali.").foregroundStyle(.secondary) }
+                ForEach(devices.remembered, id: \.id) { phone in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(phone.name)
+                            Text(devices.primaryID == phone.id ? "HP utama" + (connected.contains(phone.id) ? " · tersambung" : "")
+                                 : connected.contains(phone.id) ? "Tersambung" : "Tidak tersambung")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if devices.primaryID != phone.id { Button("Jadikan utama") { devices.setPrimary(phone.id) } }
+                        Button("Lupakan", role: .destructive) { devices.forget(phone.id) }
+                    }
+                }
+                Text("Keconnect memakai satu HP dalam satu waktu: HP utama bila tersambung. Untuk mencabut izin Wi-Fi tanpa kabel di HP: Opsi pengembang → Wireless debugging → pilih Mac ini → Lupakan.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Layar HP") {
                 Picker("Kualitas", selection: $quality) {
                     ForEach(MirrorQuality.allCases) { Text($0.label).tag($0.rawValue) }

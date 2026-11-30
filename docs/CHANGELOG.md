@@ -137,3 +137,15 @@ Catatan setiap part yang sudah selesai dan dites.
 - Menu dirapikan: status ringkas satu baris, sakelar suara/clipboard dan daftar pintasan pindah ke Pengaturan.
 - `docs/KAMERA-OBS.md`: panduan OBS → Zoom/Meet.
 - Dites: kamera HP tampil di Meet lewat OBS Virtual Camera.
+
+## Part 19 — Wizard setup & polesan (30 November 2026)
+- Mac `SetupWizard`: jendela "Panduan Setup" (muncul saat pertama kali, lalu dari menu) dengan 7 langkah bergambar SF Symbols, dicek otomatis tiap 2 dtk lewat adb: HP terdeteksi, diizinkan, USB debugging (Setelan keamanan) via `input keyevent 0`, aplikasi pendamping + akses notifikasi, Autostart (centang manual), Wireless debugging.
+- Wireless debugging Android 11+: pairing lewat QR (format `WIFI:T:ADB;S:…;P:…;;`, dicari via `adb mdns services`), kode 6 angka, atau IP & port langsung (Wi-Fi kantor memblokir mDNS). Sambung ulang mencoba alamat `_adb-tls-connect` bila port 5555 gagal. Parser `mdnsAddress` dites.
+- Sambung ulang Wi-Fi: jeda maks 10 dtk (sebelumnya 30). Bluetooth TWS di Mac berbagi antena dengan Wi-Fi sehingga percobaan sering gagal; mematikan Bluetooth hanya memicu coba ulang segera.
+- HP saya (Pengaturan): daftar HP, HP utama, Jadikan utama, Lupakan. Satu HP dipakai dalam satu waktu; USB/Wi-Fi/Wireless debugging dari HP yang sama dikenali via `phoneID` (dites). Menu menampilkan "2 HP terdeteksi" bila ada.
+- Kontrol Mac dari HP (`PhoneRemote`): `mac.set` / `mac.state` untuk layar HP, suara, kamera (+ depan/belakang), clipboard, notifikasi. Setelan detail tetap di Mac.
+- HP menampilkan nama Mac yang tersambung; Putuskan (`phone.pause`) membuat Mac berhenti memakai HP itu (disimpan), Sambungkan lagi dari HP atau menu Mac.
+- Android: tampilan baru (kartu status, daftar izin dengan centang, Cara pakai, mode gelap, sakelar berlabel untuk pembaca layar). APK versi 10.
+- Ikon final laptop + HP untuk Mac (`scripts/make-icons.swift`) dan Android (adaptive + monochrome).
+- Pesan error dalam bahasa awam; start aplikasi pendamping yang gagal kini dicoba ulang. Menu "Kirim Laporan Masalah…" menyimpan info perangkat + log 3 jam ke Desktop (isi notifikasi/clipboard tidak dicatat). Versi Mac 0.19.
+- Dites: wizard, tampilan Android, kontrol dari HP, putus/sambung dari HP.

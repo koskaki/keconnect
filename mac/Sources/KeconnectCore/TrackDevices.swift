@@ -64,3 +64,29 @@ public struct BatteryInfo: Equatable {
         return BatteryInfo(level: level, charging: ["2", "5"].contains(values["status"]))
     }
 }
+
+/// Alamat "ip:port" dari `adb mdns services` (baris: nama\tjenis\tip:port) untuk jenis layanan tertentu.
+/// `ip` nil = layanan pertama yang cocok. Jenis: `_adb-tls-pairing._tcp` (kode penyandingan), `_adb-tls-connect._tcp` (Wireless debugging).
+/// `name` = nama layanan (dari QR penyandingan), nil = nama apa saja.
+public func mdnsAddress(fromServices output: String, type: String, ip: String? = nil, name: String? = nil) -> String? {
+    for line in output.split(separator: "\n") {
+        let parts = line.split(separator: "\t").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 3, parts[1].hasPrefix(type), name == nil || parts[0] == name else { continue }
+        if ip == nil || parts[2].hasPrefix(ip! + ":") { return parts[2] }
+    }
+    return nil
+}
+
+/// Nomor seri asli HP dari serial adb, agar USB, ip:5555, dan Wireless debugging dikenali sebagai HP yang sama.
+/// `known` = nomor seri → IP Wi-Fi terakhir. Tidak dikenali → serial adb apa adanya.
+public func phoneID(adbSerial serial: String, known: [String: String]) -> String {
+    let instance = serial.split(separator: ".").first.map(String.init) ?? serial
+    if serial.contains("._adb-tls-"), instance.hasPrefix("adb-"), let dash = instance.lastIndex(of: "-"),
+       dash > instance.index(instance.startIndex, offsetBy: 4) {
+        return String(instance[instance.index(instance.startIndex, offsetBy: 4)..<dash])  // adb-<seri>-<acak>
+    }
+    if serial.contains(":"), let ip = serial.split(separator: ":").first, let id = known.first(where: { $0.value == ip })?.key {
+        return id
+    }
+    return serial
+}

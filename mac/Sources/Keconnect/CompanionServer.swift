@@ -32,6 +32,9 @@ final class CompanionServer: ObservableObject {
     }
 
     private let notifications: PhoneNotifications
+    /// Perintah `mac.set` dari HP (lihat PhoneRemote), dan HP baru tersambung (kirim keadaan Mac).
+    var onCommand: ([String: Any]) -> Void = { _ in }
+    var onPhoneConnected: () -> Void = {}
     private let shares = ShareReceiver()
 
     init(devices: DeviceManager, notifications: PhoneNotifications) {
@@ -60,7 +63,9 @@ final class CompanionServer: ObservableObject {
     // MARK: Penyiapan lewat adb
 
     private func phonesChanged(_ phones: [Phone]) {
-        let ready = Set(phones.filter { $0.state == "device" }.map(\.serial))
+        // Hanya HP utama (urutan pertama): notifikasi dan aksi dari satu HP saja.
+        let main = phones.first { $0.state == "device" }?.phoneID
+        let ready = Set(phones.filter { $0.state == "device" && $0.phoneID == main }.map(\.serial))
         prepared.formIntersection(ready)  // HP yang hilang disiapkan ulang saat muncul lagi (reverse ikut jalurnya)
         for serial in ready.subtracting(prepared) {
             prepared.insert(serial)
@@ -78,7 +83,7 @@ final class CompanionServer: ObservableObject {
         tokens[id] = token
 
         guard await adb.run(["-s", serial, "reverse", "tcp:\(Self.port)", "tcp:\(Self.port)"]).ok else {
-            setup[id] = "gagal membuat jalur (adb reverse)"
+            setup[id] = "belum tersambung, dicoba lagi"
             retryLater(serial)
             return
         }
@@ -111,7 +116,7 @@ final class CompanionServer: ObservableObject {
         _ = await shell("cmd notification allow_listener \(Self.package)/\(Self.package).NotificationListener")  // Android 12 ke bawah: diabaikan
         // Token = UUID (huruf, angka, '-'), aman di baris perintah shell.
         let started = await shell("am start-foreground-service -n \(Self.package)/.ConnectionService --es token \(token)")
-        if started.output.contains("Error") { setup[id] = "gagal menjalankan: \(started.output)" }
+        if started.output.contains("Error") { setup[id] = "belum bisa dijalankan, dicoba lagi"; retryLater(serial) }
     }
 
     /// Siapkan ulang HP ini 30 detik lagi (bila masih tersambung).
@@ -122,6 +127,9 @@ final class CompanionServer: ObservableObject {
             self.phonesChanged(self.devices.phones)
         }
     }
+
+    /// Kirim ke semua aplikasi HP yang tersambung.
+    func broadcast(_ message: [String: Any]) { connections.values.filter(\.authed).forEach { $0.send(message) } }
 
     func isActive(serial: String) -> Bool { hardwareID[serial].map(active.contains) ?? false }
     func isRinging(serial: String) -> Bool { hardwareID[serial].map(ringing.contains) ?? false }
@@ -211,14 +219,18 @@ final class CompanionServer: ObservableObject {
             // Satu sambungan per HP: yang lama (mis. jalur USB yang sudah mati) diputus.
             connections.values.filter { $0.phoneID == id }.forEach { $0.close() }
             connection.phoneID = id
-            connection.send(["type": "hello.ok"])
+            connection.send(["type": "hello.ok", "mac": Host.current().localizedName ?? "Mac"])
+            if devices.paused.contains(id) { devices.setPaused(id, false) }  // "Sambungkan" ditekan di HP
             active.insert(id)
             log.info("Aplikasi HP tersambung")
+            onPhoneConnected()
             return
         }
         guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
         guard let id = connection.phoneID else { return }
-        if message["type"] as? String == "ring.stopped" {
+        if message["type"] as? String == "mac.set" || message["type"] as? String == "phone.pause" {
+            onCommand(message)
+        } else if message["type"] as? String == "ring.stopped" {
             ringing.remove(id)
         } else if (message["type"] as? String)?.hasPrefix("share.") == true {
             shares.handle(message, from: id)

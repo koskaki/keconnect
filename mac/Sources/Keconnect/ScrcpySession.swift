@@ -55,7 +55,7 @@ final class ScrcpySession: ObservableObject {
         guard let jar = Bundle.main.path(forResource: "scrcpy-server", ofType: nil),
               let version = try? String(contentsOfFile: Bundle.main.path(forResource: "scrcpy-version", ofType: nil) ?? "", encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-        else { return fail("File scrcpy-server tidak ada di dalam aplikasi. Jalankan ./scripts/fetch-deps.sh lalu build ulang.") }
+        else { return fail("Ada bagian Keconnect yang hilang. Pasang ulang Keconnect.") }
 
         // Server sisa (Mac sleep, Wi-Fi putus, aplikasi ditutup paksa) bisa tetap hidup di HP dan merebut suara/layar
         // → bersihkan dulu. Sesi layar/latar dan sesi kamera boleh jalan bersamaan, jadi masing-masing hanya membersihkan
@@ -63,7 +63,7 @@ final class ScrcpySession: ObservableObject {
         _ = await adb.run(["-s", serial, "shell", camera != nil ? "pkill -f 'video_source=[c]amera'" :
             "for p in $(pgrep -f 'com.genymobile.scrcpy.[S]erver'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -q 'video_source=camera' || kill $p; done"])
         guard await adb.run(["-s", serial, "push", jar, "/data/local/tmp/scrcpy-server.jar"]).ok
-        else { return fail("Gagal mengirim mesin mirroring ke HP. Cek kabel.") }
+        else { return fail("Gagal mengirim data ke HP. Cek kabel atau Wi-Fi, lalu coba lagi.") }
 
         if audio {
             // Selama suara dialirkan, volume musik HP berlaku untuk jalur ke Mac (remote_submix, 0x8000) dan bawaannya
@@ -71,10 +71,10 @@ final class ScrcpySession: ObservableObject {
             _ = await adb.run(["-s", serial, "shell",
                 "cmd audio set-device-volume 3 $(cmd audio get-max-volume 3 | grep -oE '[0-9]+$') 32768"])
         }
-        guard let port = await listen() else { return fail("Gagal membuka koneksi di Mac.") }
+        guard let port = await listen() else { return fail("Mac belum bisa menyiapkan sambungan. Tutup lalu buka lagi Keconnect.") }
         // shortcut: tanpa fallback `adb forward`; tambahkan bila ada HP yang menolak reverse.
         guard await adb.run(["-s", serial, "reverse", "localabstract:scrcpy_\(scid)", "tcp:\(port)"]).ok
-        else { return fail("Gagal membuat jalur ke HP (adb reverse).") }
+        else { return fail("Mac belum bisa tersambung ke HP. Cabut lalu colok lagi kabelnya (atau cek Wi-Fi), lalu coba lagi.") }
         guard running else { return }  // dihentikan saat menyiapkan
 
         server = adb.spawn(["-s", serial, "shell",
@@ -94,7 +94,7 @@ final class ScrcpySession: ObservableObject {
             onExit: { [weak self] in
                 DispatchQueue.main.async { self?.connectionLost() }
             })
-        if server == nil { return fail("Gagal menjalankan mesin mirroring.") }
+        if server == nil { return fail("Layar HP belum bisa dibuka. Buka kunci HP, lalu coba lagi.") }
         guard video else { return }
         status = "Menunggu layar HP…"
 

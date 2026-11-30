@@ -8,10 +8,12 @@ let log = Logger(subsystem: "com.keconnect.mac", category: "app")
 struct KeconnectApp: App {
     @StateObject private var devices: DeviceManager
     @StateObject private var mirror: MirrorController
-    @StateObject private var camera = CameraController()
+    @StateObject private var camera: CameraController
+    private let remote: PhoneRemote
     @StateObject private var files: FileSender
     @StateObject private var companion: CompanionServer
     @StateObject private var notifications: PhoneNotifications
+    @StateObject private var wizard: SetupWizard
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
 
     init() {
@@ -22,13 +24,19 @@ struct KeconnectApp: App {
         _files = StateObject(wrappedValue: files)
         let notifications = PhoneNotifications()
         _notifications = StateObject(wrappedValue: notifications)
-        _companion = StateObject(wrappedValue: CompanionServer(devices: devices, notifications: notifications))
-        _mirror = StateObject(wrappedValue: MirrorController(devices: devices, files: files))
+        let companion = CompanionServer(devices: devices, notifications: notifications)
+        _companion = StateObject(wrappedValue: companion)
+        _wizard = StateObject(wrappedValue: SetupWizard(devices: devices, companion: companion))
+        let mirror = MirrorController(devices: devices, files: files)
+        _mirror = StateObject(wrappedValue: mirror)
+        let camera = CameraController()
+        _camera = StateObject(wrappedValue: camera)
+        remote = PhoneRemote(devices: devices, mirror: mirror, camera: camera, companion: companion)
     }
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(devices: devices, mirror: mirror, camera: camera, files: files, companion: companion)
+            MenuContent(devices: devices, mirror: mirror, camera: camera, files: files, companion: companion, wizard: wizard)
         } label: {
             // Ikon status: Wi-Fi, USB, atau tidak ada HP. Baterai opsional di sampingnya.
             let phone = devices.phones.first { $0.state == "device" }
@@ -38,7 +46,7 @@ struct KeconnectApp: App {
                 if battery.charging { Image(systemName: "bolt.fill") }
             }
         }
-        Settings { SettingsView(mirror: mirror, camera: camera, notifications: notifications) }
+        Settings { SettingsView(devices: devices, mirror: mirror, camera: camera, notifications: notifications) }
     }
 }
 
@@ -49,16 +57,21 @@ struct MenuContent: View {
     @ObservedObject var camera: CameraController
     @ObservedObject var files: FileSender
     @ObservedObject var companion: CompanionServer
+    let wizard: SetupWizard
     @Environment(\.openSettings) private var openSettings
 
     // Menu dibuat pendek: status + aksi utama. Sakelar dan daftar pintasan ada di Pengaturan.
     var body: some View {
         let phone = devices.phones.first { $0.state == "device" }
         if let phone {
+            if devices.readyCount > 1 { Text("\(devices.readyCount) HP terdeteksi · memakai \(phone.name ?? "HP utama")") }
             Text(phone.statusText + (devices.battery.map { " · \($0.level)%\($0.charging ? " (diisi)" : "")" } ?? ""))
             if !companion.isActive(serial: phone.serial) { Text(companion.statusText(serial: phone.serial)) }  // hanya bila belum aktif
         } else {
             Text(devices.phones.first?.statusText ?? devices.wirelessStatus ?? "Tidak ada HP")
+        }
+        ForEach(Array(devices.paused).sorted(), id: \.self) { id in
+            Button("Sambungkan lagi \(devices.name(of: id)) (diputus dari HP)") { devices.setPaused(id, false) }
         }
         if let status = files.status { Text(status) }
         if let status = mirror.session?.status, !status.isEmpty, !status.hasPrefix("Terhubung") { Text(status) }
@@ -78,6 +91,8 @@ struct MenuContent: View {
             }
             Divider()
         }
+        Button("Panduan Setup…") { wizard.show() }
+        Button("Kirim Laporan Masalah…") { ProblemReport.save(devices: devices) }
         Button("Pengaturan…") {
             NSApp.activate(ignoringOtherApps: true)  // aplikasi menu bar: jendela harus dibawa ke depan
             openSettings()

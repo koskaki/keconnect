@@ -34,6 +34,49 @@ class ConnectionService : Service() {
         var connected by mutableStateOf(false)
             private set
 
+        /** Keadaan sakelar di Mac (`mac.state`), null bila belum tersambung. */
+        var macState by mutableStateOf<JSONObject?>(null)
+            private set
+
+        /** Ubah sakelar di Mac. Layar langsung ikut berubah; Mac mengirim keadaan sebenarnya sesudahnya. */
+        fun setOnMac(key: String, value: Any) {
+            macState = JSONObject(macState?.toString() ?: "{}").put(key, value)
+            send(JSONObject().put("type", "mac.set").put("key", key).put("value", value))
+        }
+
+        /** Nama Mac yang tersambung (dari `hello.ok`). */
+        var macName by mutableStateOf<String?>(null)
+            private set
+        /** Diputus dari HP: tidak menyambung ke Mac sampai "Sambungkan lagi" (di HP atau Mac). */
+        var paused by mutableStateOf(false)
+            private set
+        @Volatile private var socket: Socket? = null
+        @Volatile private var instance: ConnectionService? = null
+
+        fun loadPaused(context: Context) {
+            paused = context.getSharedPreferences("keconnect", MODE_PRIVATE).getBoolean("paused", false)
+        }
+
+        private fun savePaused(context: Context, value: Boolean) {
+            paused = value
+            context.getSharedPreferences("keconnect", MODE_PRIVATE).edit().putBoolean("paused", value).apply()
+        }
+
+        /** Putuskan dari HP: beri tahu Mac (berhenti memakai HP ini), lalu tutup sambungan. */
+        fun pause(context: Context) {
+            savePaused(context, true)
+            sender.execute {
+                writer?.let { write(it, JSONObject().put("type", "phone.pause")) }
+                try { socket?.close() } catch (_: IOException) {}
+            }
+            instance?.showNotification()
+        }
+
+        fun resume(context: Context) {
+            savePaused(context, false)
+            start(context)  // membangunkan thread sambungan
+        }
+
         @Volatile private var writer: BufferedWriter? = null
         private val ids = AtomicInteger()
         // Satu thread pengirim: pemanggil (mis. NotificationListener) jalan di main thread, jaringan tidak boleh di sana.
@@ -74,8 +117,11 @@ class ConnectionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        instance = this
+        loadPaused(this)
         intent?.getStringExtra("token")?.let {
             getSharedPreferences("keconnect", MODE_PRIVATE).edit().putString("token", it).apply()
+            savePaused(this, false)  // dijalankan Mac = Mac memilih "Sambungkan lagi"
         }
         showNotification()
         if (intent?.action == PhoneActions.ACTION_STOP_RING) {
@@ -96,6 +142,7 @@ class ConnectionService : Service() {
     }
 
     override fun onDestroy() {
+        instance = null
         worker?.let { worker = null; it.interrupt() }
         setConnected(false)
     }
@@ -104,7 +151,7 @@ class ConnectionService : Service() {
         var delay = 1000L
         while (worker == Thread.currentThread()) {
             try {
-                session()
+                if (!paused) session()
                 delay = 1000L  // sempat tersambung: coba lagi cepat
             } catch (_: IOException) {
             } catch (_: org.json.JSONException) {
@@ -122,6 +169,7 @@ class ConnectionService : Service() {
     private fun session() {
         val token = token(this) ?: throw IOException("belum ada token")
         Socket().use { socket ->
+            ConnectionService.socket = socket
             socket.connect(InetSocketAddress("127.0.0.1", PORT), 3000)
             socket.tcpNoDelay = true
             // Mac mengirim ping tiap 20 detik; diam 60 detik = sambungan mati.
@@ -136,6 +184,7 @@ class ConnectionService : Service() {
                 .put("version", packageManager.getPackageInfo(packageName, 0).versionName))
             val reply = JSONObject(input.readLine() ?: throw IOException("ditolak Mac"))
             if (reply.optString("type") != "hello.ok") throw IOException("ditolak Mac")
+            macName = reply.optString("mac").ifEmpty { "Mac" }
             writer = out
             setConnected(true)
             sender.execute {
@@ -159,18 +208,20 @@ class ConnectionService : Service() {
             } ?: return
             val message = JSONObject(line)
             val type = message.optString("type")
+            if (type == "mac.state") macState = message
             if (type.startsWith("notification.")) NotificationListener.handle(message)
             if (type.startsWith("ring.") || type.startsWith("call.")) PhoneActions.handle(this, message)
         }
     }
 
     private fun setConnected(value: Boolean) {
+        if (!value) macState = null
         if (connected == value) return
         connected = value
         showNotification()
     }
 
-    private fun showNotification() {
+    fun showNotification() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Sambungan ke Mac", NotificationManager.IMPORTANCE_LOW)
@@ -180,7 +231,11 @@ class ConnectionService : Service() {
         )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_phone)
-            .setContentTitle(if (connected) "Tersambung ke Mac" else "Menunggu Mac…")
+            .setContentTitle(when {
+                connected -> "Tersambung ke ${macName ?: "Mac"}"
+                paused -> "Diputus dari Mac"
+                else -> "Menunggu Mac…"
+            })
             .setContentIntent(open)
             .setOngoing(true)
             .build()
