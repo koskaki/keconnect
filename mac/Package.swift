@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Keconnect",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v13)],
     targets: [
         // Logika murni (parser) yang dipakai aplikasi dan dites oleh KeconnectSelfTest.
         .target(name: "KeconnectCore", path: "Sources/KeconnectCore"),

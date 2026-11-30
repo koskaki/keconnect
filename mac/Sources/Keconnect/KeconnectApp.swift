@@ -50,7 +50,7 @@ struct KeconnectApp: App {
     }
 }
 
-/// Isi menu bar. View tersendiri agar `openSettings` (hanya tersedia di View) bisa dipakai.
+/// Isi menu bar.
 struct MenuContent: View {
     @ObservedObject var devices: DeviceManager
     @ObservedObject var mirror: MirrorController
@@ -58,7 +58,6 @@ struct MenuContent: View {
     @ObservedObject var files: FileSender
     @ObservedObject var companion: CompanionServer
     let wizard: SetupWizard
-    @Environment(\.openSettings) private var openSettings
 
     // Menu dibuat pendek: status + aksi utama. Sakelar dan daftar pintasan ada di Pengaturan.
     var body: some View {
@@ -93,11 +92,16 @@ struct MenuContent: View {
         }
         Button("Panduan Setup…") { wizard.show() }
         Button("Kirim Laporan Masalah…") { ProblemReport.save(devices: devices) }
-        Button("Pengaturan…") {
-            NSApp.activate(ignoringOtherApps: true)  // aplikasi menu bar: jendela harus dibawa ke depan
-            openSettings()
+        if #available(macOS 14, *) {
+            SettingsButton()
+        } else {
+            // macOS 13 belum punya openSettings; aksi lama ini masih jalan di sana.
+            Button("Pengaturan…") {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            }
+            .keyboardShortcut(",")
         }
-        .keyboardShortcut(",")
         Button("Keluar") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
@@ -243,5 +247,18 @@ final class MirrorController: ObservableObject {
         forward = session.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         self.session = session
         session.start()
+    }
+}
+
+/// Tombol Pengaturan untuk macOS 14+. View tersendiri agar `openSettings` (hanya tersedia di View) bisa dipakai.
+@available(macOS 14, *)
+struct SettingsButton: View {
+    @Environment(\.openSettings) private var openSettings
+    var body: some View {
+        Button("Pengaturan…") {
+            NSApp.activate(ignoringOtherApps: true)  // aplikasi menu bar: jendela harus dibawa ke depan
+            openSettings()
+        }
+        .keyboardShortcut(",")
     }
 }

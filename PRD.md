@@ -87,7 +87,7 @@ Untuk menangkap layar/audio/kamera dan menyuntikkan input di HP, Keconnect memak
 - scrcpy-server diunduh dari rilis resmi GitHub dengan **versi dipatok** dan diverifikasi **SHA-256** (`scripts/fetch-deps.sh`). Sertakan lisensi Apache 2.0 di `third_party/scrcpy/LICENSE` dan `NOTICE`.
 
 ### Target platform
-- macOS 14+ (Sonoma), **arm64 saja**. Swift 5.9+.
+- macOS 13+ (Ventura), universal (arm64 + x86_64). Swift 5.9+.
 - Android minSdk 26, targetSdk terbaru yang terpasang di SDK pengguna. Fitur wireless butuh Android 11+, audio Android 11+, kamera Android 12+.
 
 ### Penandatanganan

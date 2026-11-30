@@ -4,8 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../mac"
 
 echo "Membangun Keconnect..."
-swift build -c release --arch arm64 --product Keconnect
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/Keconnect"
+# Dibangun dua kali (Apple Silicon + Intel) lalu digabung jadi satu aplikasi universal.
+# Hasil tiap arsitektur disalin dulu karena swift build bisa memakai folder keluaran yang sama.
+for A in arm64 x86_64; do
+    swift build -c release --arch $A --product Keconnect
+    cp "$(swift build -c release --arch $A --show-bin-path)/Keconnect" ".build/Keconnect-$A"
+done
+BIN=".build/Keconnect-universal"
+lipo -create .build/Keconnect-arm64 .build/Keconnect-x86_64 -output "$BIN"
 
 APP=".build/Keconnect.app"
 rm -rf "$APP"
@@ -26,10 +32,10 @@ else
     echo "⚠️  APK pendamping belum ada (jalankan ./scripts/build-android.sh dulu)"
 fi
 
-# adb dibundel agar aplikasi tidak bergantung pada Android Studio. Ambil bagian arm64 saja (lebih kecil).
+# adb dibundel agar aplikasi tidak bergantung pada Android Studio. Versi universal (Apple Silicon + Intel).
 ADB_SRC="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 [ -x "$ADB_SRC" ] || { echo "❌ adb tidak ditemukan di $ADB_SRC. Jalankan ./scripts/check-env.sh"; exit 1; }
-lipo "$ADB_SRC" -thin arm64 -output "$APP/Contents/Resources/adb" 2>/dev/null || cp "$ADB_SRC" "$APP/Contents/Resources/adb"
+cp "$ADB_SRC" "$APP/Contents/Resources/adb"
 codesign --force --sign - "$APP/Contents/Resources/adb"
 
 codesign --force --deep --sign - "$APP"

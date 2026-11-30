@@ -65,9 +65,14 @@ final class VideoRenderer {
               let sample
         else { return }
         Self.displayImmediately(sample)
-        let renderer = layer.sampleBufferRenderer
-        if renderer.status == .failed { renderer.flush() }
-        renderer.enqueue(sample)
+        if #available(macOS 14, *) {
+            let renderer = layer.sampleBufferRenderer
+            if renderer.status == .failed { renderer.flush() }
+            renderer.enqueue(sample)
+        } else {
+            if layer.status == .failed { layer.flush() }
+            layer.enqueue(sample)
+        }
     }
 
     /// Log tiap 5 detik: jumlah frame dan rata-rata waktu dekode, untuk melacak patah-patah.

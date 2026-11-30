@@ -83,9 +83,9 @@ struct SettingsView: View {
                 }
                 Toggle("Suara HP di Mac", isOn: $audio)
             }
-            .onChange(of: quality) { mirror.restart() }
-            .onChange(of: fps) { mirror.restart() }
-            .onChange(of: audio) { mirror.restart() }
+            .onChange(of: quality) { _ in mirror.restart() }
+            .onChange(of: fps) { _ in mirror.restart() }
+            .onChange(of: audio) { _ in mirror.restart() }
             Section("Kamera HP (untuk OBS/Zoom)") {
                 Picker("Kamera", selection: $cameraFacing) {
                     Text("Belakang").tag("back")
@@ -105,14 +105,14 @@ struct SettingsView: View {
                 Text("Di Zoom/Meet, pilih kamera \"OBS Virtual Camera\" sekali. Panduan: docs/KAMERA-OBS.md")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            .onChange(of: cameraFacing) { camera.restart() }
-            .onChange(of: cameraSize) { camera.restart() }
-            .onChange(of: cameraFps) { camera.restart() }
-            .onChange(of: cameraMirror) { camera.restart() }
-            .onChange(of: cameraOnTop) { camera.restart() }
+            .onChange(of: cameraFacing) { _ in camera.restart() }
+            .onChange(of: cameraSize) { _ in camera.restart() }
+            .onChange(of: cameraFps) { _ in camera.restart() }
+            .onChange(of: cameraMirror) { _ in camera.restart() }
+            .onChange(of: cameraOnTop) { _ in camera.restart() }
             Section("Umum") {
                 Toggle("Clipboard bersama", isOn: $clipboard)
-                    .onChange(of: clipboard) { mirror.updateBackground() }
+                    .onChange(of: clipboard) { _ in mirror.updateBackground() }
                 Toggle("Tampilkan baterai HP di samping ikon", isOn: $batteryInIcon)
                 Toggle("Jalankan saat login", isOn: Binding(get: { login.enabled }, set: { login.set($0) }))
                 if let error = login.error { Text(error).foregroundStyle(.red).font(.caption) }

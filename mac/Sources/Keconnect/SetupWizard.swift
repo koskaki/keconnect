@@ -279,6 +279,6 @@ private struct Step<Actions: View>: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(.background.secondary))
+        .background(RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5)))
     }
 }

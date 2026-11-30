@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keconnect: HP Android terasa menyatu dengan Mac</title>
+<meta name="description" content="Aplikasi gratis untuk Mac dan Android: layar HP di Mac, clipboard bersama, notifikasi, kirim file, kamera HP untuk Zoom. Tanpa internet, tanpa akun.">
+<link rel="icon" href="icon.png">
+<!-- Tanpa font, skrip, atau analitik dari luar: halaman ini tidak memanggil server lain. -->
+<style>
+  :root {
+    --bg: #ffffff; --soft: #f5f5f7; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --brand: #0071e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000000; --soft: #161618; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --brand: #2997ff; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+  header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 10px; height: 52px; }
+  header img { width: 24px; height: 24px; }
+  header strong { font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 24px; font-size: 14px; }
+  header nav a { color: var(--muted); }
+  header nav a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 96px 0 80px; }
+  .hero img { width: 112px; height: 112px; margin-bottom: 28px; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 14ch; font-weight: 700; }
+  .hero p { font-size: clamp(18px, 2.2vw, 21px); color: var(--muted); max-width: 34em; margin: 0 auto 36px; }
+  .cta { display: flex; justify-content: center; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .btn { background: var(--brand); color: #fff; padding: 14px 28px; border-radius: 999px; font-weight: 500; }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  .hero .small { font-size: 14px; color: var(--muted); margin-top: 18px; }
+
+  section { padding: 88px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.02em; line-height: 1.1; margin: 0 0 12px; text-align: center; }
+  .lead { color: var(--muted); text-align: center; margin: 0 auto 56px; max-width: 32em; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px 36px; }
+  .features svg { width: 28px; height: 28px; stroke: var(--brand); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 12px; }
+  .features h3 { font-size: 18px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .features p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps li { counter-increment: s; background: var(--soft); border-radius: 20px; padding: 28px; }
+  .steps li::before { content: counter(s); display: block; font-size: 40px; font-weight: 700; color: var(--brand); line-height: 1; margin-bottom: 14px; letter-spacing: -0.03em; }
+  .steps b { display: block; font-size: 18px; margin-bottom: 4px; }
+  .steps span { color: var(--muted); font-size: 15px; }
+  .tip { background: var(--soft); border-radius: 16px; padding: 18px 22px; margin-top: 20px; font-size: 15px; color: var(--muted); }
+  .tip b { color: var(--text); }
+
+  .privacy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .privacy div { text-align: center; }
+  .privacy b { display: block; font-size: 22px; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .privacy span { color: var(--muted); font-size: 15px; }
+
+  .faq { max-width: 720px; margin: 0 auto; }
+  details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+  details:first-child { border-top: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); font-size: 22px; line-height: 1; transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--muted); margin: 10px 0 0; font-size: 15px; }
+  code { background: var(--soft); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; text-align: center; }
+  footer p { margin: 4px 0; }
+
+  @media (max-width: 760px) {
+    header nav { display: none; }
+    .hero { padding: 64px 0 56px; }
+    section { padding: 64px 0; }
+    .features, .steps, .privacy { grid-template-columns: 1fr; }
+    .features { gap: 32px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="icon.png" alt="">
+    <strong>Keconnect</strong>
+    <nav>
+      <a href="#fitur">Fitur</a>
+      <a href="#mulai">Cara mulai</a>
+      <a href="#tanya">Tanya jawab</a>
+      <a href="https://github.com/koskaki/keconnect">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <img src="icon.png" alt="Ikon Keconnect">
+    <h1>HP Android, menyatu dengan Mac.</h1>
+    <p>Layar HP di Mac, clipboard bersama, notifikasi, dan kirim file. Gratis, tanpa akun, tanpa internet.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect-mac.zip">Unduh untuk Mac</a>
+      <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect.apk">Aplikasi Android &rsaquo;</a>
+    </div>
+    <p class="small">Mac Apple Silicon &amp; Intel, macOS 13+ &middot; Android 8+ &middot; <a href="https://github.com/koskaki/keconnect/releases">Semua versi</a></p>
+  </div>
+
+
+  <section id="fitur">
+    <div class="wrap">
+      <h2>Semua yang kamu butuhkan.</h2>
+      <p class="lead">Mac dan HP tersambung langsung, lewat kabel atau Wi-Fi yang sama.</p>
+      <div class="features">
+        <div>
+          <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>Layar HP di Mac</h3><p>Kendalikan HP pakai mouse dan keyboard. Suaranya ikut keluar di Mac.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          <h3>Clipboard bersama</h3><p>Salin di HP, tempel di Mac. Berlaku juga untuk gambar.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <h3>Notifikasi</h3><p>Pesan HP muncul di Mac, dan bisa dibalas dari sana.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4M12 2v13"/></svg>
+          <h3>Kirim file &amp; link</h3><p>Seret file ke jendela HP, atau pilih Bagikan, lalu Kirim ke Mac.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+          <h3>Telepon &amp; cari HP</h3><p>Angkat panggilan dari Mac. Bunyikan HP walau sedang senyap.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <h3>Kamera untuk Zoom</h3><p>Pakai kamera HP yang tajam untuk Zoom dan Meet, lewat OBS.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="mulai">
+    <div class="wrap">
+      <h2>Siap dalam 10 menit.</h2>
+      <p class="lead">Cukup sekali. Setelah itu tersambung otomatis lewat Wi-Fi.</p>
+      <ol class="steps">
+        <li><b>Unduh &amp; pasang</b><span>Buka file zip, seret Keconnect ke folder Aplikasi.</span></li>
+        <li><b>Izinkan dibuka</b><span>Pengaturan Sistem, lalu Privasi &amp; Keamanan, lalu klik "Tetap Buka".</span></li>
+        <li><b>Colok HP</b><span>Ikuti panduan yang muncul. Aplikasi HP terpasang sendiri.</span></li>
+      </ol>
+      <p class="tip"><b>Kenapa ada langkah 2?</b> Keconnect gratis dan tidak didaftarkan ke Apple, jadi macOS menolaknya saat pertama kali dibuka. Ini normal dan cukup dilakukan sekali.</p>
+    </div>
+  </section>
+
+  <section id="privasi">
+    <div class="wrap">
+      <h2>Datamu tetap milikmu.</h2>
+      <p class="lead">Tidak ada yang keluar dari Mac dan HP-mu. Kodenya terbuka di <a href="https://github.com/koskaki/keconnect">GitHub</a>.</p>
+      <div class="privacy">
+        <div><b>Tanpa server</b><span>Tidak ada akun dan tidak ada data yang dikirim ke mana pun.</span></div>
+        <div><b>Tanpa pelacak</b><span>Tanpa analitik. Situs ini pun tidak memuat apa pun dari luar.</span></div>
+        <div><b>Sandi aman</b><span>Kata sandi yang disalin dari pengelola sandi tidak ikut ke HP.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tanya">
+    <div class="wrap">
+      <h2>Tanya jawab</h2>
+      <p class="lead">Yang paling sering ditanyakan.</p>
+      <div class="faq">
+        <details><summary>HP apa saja yang didukung?</summary><p>Android 8 ke atas. Kamera HP butuh Android 12+, dan Wi-Fi tanpa kabel setelah restart butuh Android 11+. Di HP Xiaomi, Redmi, dan POCO, nyalakan juga "USB debugging (Setelan keamanan)".</p></details>
+        <details><summary>Mac Intel bisa?</summary><p>Bisa, asalkan Mac-nya sudah macOS 13 Ventura atau lebih baru (umumnya Mac keluaran 2017 ke atas). Satu file unduhan yang sama berjalan di Mac Intel maupun Apple Silicon.</p></details>
+        <details><summary>Windows atau Linux?</summary><p>Belum ada. Sementara itu, <a href="https://github.com/Genymobile/scrcpy">scrcpy</a> dan <a href="https://kdeconnect.kde.org">KDE Connect</a> bisa jadi pilihan gratis.</p></details>
+        <details><summary>macOS bilang aplikasinya "rusak"</summary><p>Coba langkah 2 di atas. Kalau masih ditolak, buka Terminal dan jalankan <code>xattr -dr com.apple.quarantine /Applications/Keconnect.app</code>, lalu buka lagi.</p></details>
+        <details><summary>Pairing QR tidak jalan di Wi-Fi kantor</summary><p>Banyak Wi-Fi kantor memblokir pencarian perangkat. Pilih pairing pakai kode, lalu ketik alamat IP dan port yang tertera di layar HP.</p></details>
+        <details><summary>Ada masalah, bagaimana melapor?</summary><p>Di menu Keconnect pilih "Kirim Laporan Masalah…". File laporan tersimpan di Desktop. Lampirkan di <a href="https://github.com/koskaki/keconnect/issues">halaman Issues</a>. Isi notifikasi dan clipboard tidak ikut tercatat.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Keconnect gratis dan terbuka. Mirroring memakai <a href="https://github.com/Genymobile/scrcpy">scrcpy</a> (Apache 2.0) dan adb dari Android SDK.</p>
+    <p>Dibuat bersama Claude di <a href="https://claude.com/claude-code">Claude Code</a> &middot; <a href="https://github.com/koskaki/keconnect#sumber-referensi">Sumber referensi</a></p>
+  </div>
+</footer>
+</body>
+</html>
