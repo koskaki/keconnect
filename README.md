@@ -1,19 +1,56 @@
-# Keconnect
+<p align="center">
+  <img src="site/icon.png" width="112" alt="Ikon Keconnect">
+</p>
 
-Aplikasi Mac (Swift) dan aplikasi pendamping Android (Kotlin) supaya HP Android terasa menyatu dengan Mac: layar HP di Mac, kontrol mouse/keyboard, suara, clipboard bersama, wireless otomatis, kirim file, dan notifikasi HP di Mac. Semua lewat adb, tanpa layanan internet dan tanpa biaya.
+<h1 align="center">Keconnect</h1>
+
+<p align="center">
+  HP Android, menyatu dengan Mac.<br>
+  Layar HP di Mac, clipboard bersama, notifikasi, dan kirim file. Gratis, tanpa akun, tanpa internet.
+</p>
+
+<p align="center">
+  <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect-mac.zip"><b>Unduh untuk Mac</b></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect.apk">Aplikasi Android</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://koskaki.github.io/keconnect">Website</a>
+</p>
+
+<p align="center"><sub>Mac Apple Silicon &amp; Intel, macOS 13+ &middot; Android 8+</sub></p>
+
+## Fitur
+
+- **Layar HP di Mac**: kendalikan HP pakai mouse dan keyboard, suaranya ikut keluar di Mac.
+- **Clipboard bersama**: salin di HP, tempel di Mac, termasuk gambar.
+- **Notifikasi**: pesan HP muncul di Mac dan bisa dibalas dari sana.
+- **Kirim file dan link**: seret file ke jendela HP, atau pilih Bagikan lalu Kirim ke Mac.
+- **Telepon dan cari HP**: angkat panggilan dari Mac, bunyikan HP walau sedang senyap.
+- **Kamera untuk Zoom**: pakai kamera HP untuk Zoom dan Meet lewat OBS.
+- **Wireless otomatis**: colok kabel sekali, selanjutnya tersambung lewat Wi-Fi.
+
+## Cara pasang
+
+1. Unduh `Keconnect-mac.zip`, buka, lalu seret Keconnect ke folder Aplikasi.
+2. Buka Keconnect. Bila macOS menolak, buka Pengaturan Sistem, lalu Privasi & Keamanan, lalu klik "Tetap Buka". Ini karena Keconnect gratis dan tidak didaftarkan ke Apple.
+3. Ikuti Panduan Setup yang muncul, lalu colok HP. Aplikasi HP terpasang otomatis.
+
+Panduan menyiapkan HP: [docs/SETUP-HP.md](docs/SETUP-HP.md).
+
+## Untuk pengembang
 
 - Rencana fitur dan arsitektur: [PRD.md](PRD.md)
 - Urutan pengerjaan: [ROADMAP.md](ROADMAP.md)
 - Riwayat perubahan: [docs/CHANGELOG.md](docs/CHANGELOG.md)
-- Menyiapkan HP: [docs/SETUP-HP.md](docs/SETUP-HP.md)
 
-## Membangun
+### Membangun
 
 ```
 ./scripts/check-env.sh      # cek Swift, adb, Java, storage, HP
 ./scripts/fetch-deps.sh     # unduh scrcpy-server (versi dipatok)
 ./scripts/build-android.sh  # APK pendamping → mac/Resources
 ./scripts/build-mac.sh      # Keconnect.app → /Applications
+./scripts/release.sh        # file unduhan → dist/ (untuk GitHub Releases)
 ```
 
 ## Privasi
