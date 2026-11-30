@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect-mac.zip"><b>Unduh untuk Mac</b></a>
+  <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect.dmg"><b>Unduh untuk Mac</b></a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/koskaki/keconnect/releases/latest/download/Keconnect.apk">Aplikasi Android</a>
   &nbsp;&middot;&nbsp;
@@ -31,7 +31,7 @@
 
 ## Cara pasang
 
-1. Unduh `Keconnect-mac.zip`, buka, lalu seret Keconnect ke folder Aplikasi.
+1. Unduh `Keconnect.dmg`, buka, lalu seret Keconnect ke folder Aplikasi.
 2. Buka Keconnect. Bila macOS menolak, buka Pengaturan Sistem, lalu Privasi & Keamanan, lalu klik "Tetap Buka". Ini karena Keconnect gratis dan tidak didaftarkan ke Apple.
 3. Ikuti Panduan Setup yang muncul, lalu colok HP. Aplikasi HP terpasang otomatis.
 
