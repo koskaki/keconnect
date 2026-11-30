@@ -21,6 +21,8 @@ final class ScrcpySession: ObservableObject {
     /// Suara dialirkan ke Mac. Mode bawaan scrcpy membisukan speaker HP selama sesi berjalan.
     let audio: Bool
     let video: Bool
+    /// Argumen kamera (`video_source=camera`, …) = sesi kamera: tanpa suara dan tanpa kontrol.
+    let camera: [String]?
     private let scid = String(format: "%08x", UInt32.random(in: 0..<0x7fff_ffff))
     private let queue = DispatchQueue(label: "com.keconnect.scrcpy", qos: .userInteractive)
     private var listener: NWListener?
@@ -33,11 +35,12 @@ final class ScrcpySession: ObservableObject {
     private var framesThisSecond = 0
     private var lastTick = Date()
 
-    init(adb: ADBService, serial: String, audio: Bool, video: Bool = true) {
+    init(adb: ADBService, serial: String, audio: Bool, video: Bool = true, camera: [String]? = nil) {
         self.adb = adb
         self.serial = serial
-        self.audio = audio && video
-        self.video = video
+        self.audio = audio && video && camera == nil
+        self.video = video || camera != nil
+        self.camera = camera
     }
 
     /// Mulai sesi. `running` langsung true (sebelum kerja async), agar pemanggil yang datang bersamaan
@@ -54,9 +57,11 @@ final class ScrcpySession: ObservableObject {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         else { return fail("File scrcpy-server tidak ada di dalam aplikasi. Jalankan ./scripts/fetch-deps.sh lalu build ulang.") }
 
-        // Keconnect hanya menjalankan satu sesi sekaligus. Server sisa (Mac sleep, Wi-Fi putus, aplikasi ditutup paksa)
-        // bisa tetap hidup di HP dan merebut suara/layar → bersihkan dulu. CleanUp milik scrcpy dibiarkan agar setelan HP pulih.
-        _ = await adb.run(["-s", serial, "shell", "pkill -f com.genymobile.scrcpy.Server"])
+        // Server sisa (Mac sleep, Wi-Fi putus, aplikasi ditutup paksa) bisa tetap hidup di HP dan merebut suara/layar
+        // → bersihkan dulu. Sesi layar/latar dan sesi kamera boleh jalan bersamaan, jadi masing-masing hanya membersihkan
+        // jenisnya sendiri. "[c]" agar pola tidak cocok dengan perintah shell ini sendiri. CleanUp scrcpy dibiarkan (setelan HP pulih).
+        _ = await adb.run(["-s", serial, "shell", camera != nil ? "pkill -f 'video_source=[c]amera'" :
+            "for p in $(pgrep -f 'com.genymobile.scrcpy.[S]erver'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -q 'video_source=camera' || kill $p; done"])
         guard await adb.run(["-s", serial, "push", jar, "/data/local/tmp/scrcpy-server.jar"]).ok
         else { return fail("Gagal mengirim mesin mirroring ke HP. Cek kabel.") }
 
@@ -74,8 +79,9 @@ final class ScrcpySession: ObservableObject {
 
         server = adb.spawn(["-s", serial, "shell",
             "CLASSPATH=/data/local/tmp/scrcpy-server.jar", "app_process", "/", "com.genymobile.scrcpy.Server", version,
-            "scid=\(scid)", "log_level=info", "control=true", "clipboard_autosync=true"]
-            + (video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac"]
+            "scid=\(scid)", "log_level=info"]
+            + (camera.map { ["control=false", "audio=false", "video_codec=h264"] + $0 } ?? ["control=true", "clipboard_autosync=true"])
+            + (camera != nil ? [] : video ? ["video_codec=h264", "audio=\(audio)", "audio_codec=aac"]
                      // Wi-Fi (Otomatis): video lebih ringan, karena video dan suara lewat satu jalur adb.
                      + MirrorQuality.current.serverArgs(wireless: DeviceEntry(serial: serial, state: "").isWireless)
                      // Latar: tanpa layar/suara, tanpa nama perangkat di socket control, dan jangan menyalakan layar HP.
@@ -160,7 +166,7 @@ final class ScrcpySession: ObservableObject {
     }
 
     /// Urutan socket dari HP: video → audio → control (yang nonaktif dilewati).
-    private var controlIndex: Int { (video ? 1 : 0) + (audio ? 1 : 0) }
+    private var controlIndex: Int { camera != nil ? Int.max : (video ? 1 : 0) + (audio ? 1 : 0) }
 
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
@@ -201,7 +207,7 @@ final class ScrcpySession: ObservableObject {
 
     /// Kirim pesan ke socket control. Diabaikan bila belum tersambung.
     func send(_ data: Data) {
-        guard running, connections.count > controlIndex else { return }
+        guard running, camera == nil, connections.count > controlIndex else { return }
         connections[controlIndex].send(content: data, completion: .contentProcessed { _ in })
     }
 

@@ -8,6 +8,7 @@ let log = Logger(subsystem: "com.keconnect.mac", category: "app")
 struct KeconnectApp: App {
     @StateObject private var devices: DeviceManager
     @StateObject private var mirror: MirrorController
+    @StateObject private var camera = CameraController()
     @StateObject private var files: FileSender
     @StateObject private var companion: CompanionServer
     @StateObject private var notifications: PhoneNotifications
@@ -27,7 +28,7 @@ struct KeconnectApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(devices: devices, mirror: mirror, files: files, companion: companion)
+            MenuContent(devices: devices, mirror: mirror, camera: camera, files: files, companion: companion)
         } label: {
             // Ikon status: Wi-Fi, USB, atau tidak ada HP. Baterai opsional di sampingnya.
             let phone = devices.phones.first { $0.state == "device" }
@@ -37,7 +38,7 @@ struct KeconnectApp: App {
                 if battery.charging { Image(systemName: "bolt.fill") }
             }
         }
-        Settings { SettingsView(mirror: mirror, notifications: notifications) }
+        Settings { SettingsView(mirror: mirror, camera: camera, notifications: notifications) }
     }
 }
 
@@ -45,33 +46,29 @@ struct KeconnectApp: App {
 struct MenuContent: View {
     @ObservedObject var devices: DeviceManager
     @ObservedObject var mirror: MirrorController
+    @ObservedObject var camera: CameraController
     @ObservedObject var files: FileSender
     @ObservedObject var companion: CompanionServer
-    @AppStorage(MirrorController.audioKey) private var audio = true
-    @AppStorage(ClipboardSync.key) private var clipboard = true
     @Environment(\.openSettings) private var openSettings
 
+    // Menu dibuat pendek: status + aksi utama. Sakelar dan daftar pintasan ada di Pengaturan.
     var body: some View {
-        if devices.phones.isEmpty {
-            Text(devices.wirelessStatus ?? "Tidak ada HP")
+        let phone = devices.phones.first { $0.state == "device" }
+        if let phone {
+            Text(phone.statusText + (devices.battery.map { " · \($0.level)%\($0.charging ? " (diisi)" : "")" } ?? ""))
+            if !companion.isActive(serial: phone.serial) { Text(companion.statusText(serial: phone.serial)) }  // hanya bila belum aktif
+        } else {
+            Text(devices.phones.first?.statusText ?? devices.wirelessStatus ?? "Tidak ada HP")
         }
-        ForEach(devices.phones) { phone in
-            Text(phone.statusText)
-            if let version = phone.androidVersion {
-                Text("Android \(version)")
-            }
-        }
-        if let phone = devices.phones.first(where: { $0.state == "device" }) {
-            Text(companion.statusText(serial: phone.serial))
-        }
-        if let battery = devices.battery {
-            Text("Baterai \(battery.level)%\(battery.charging ? ", sedang diisi" : "")")
-        }
+        if let status = files.status { Text(status) }
+        if let status = mirror.session?.status, !status.isEmpty, !status.hasPrefix("Terhubung") { Text(status) }
         Divider()
-        if let phone = devices.phones.first(where: { $0.state == "device" }) {
+        if let phone {
             Button(mirror.isOpen ? "Tutup Layar HP" : "Tampilkan Layar HP") {
                 mirror.toggle(adb: devices.adb, serial: phone.serial, title: phone.name ?? "HP")
             }
+            Toggle("Pakai Kamera HP", isOn: Binding(get: { camera.isOpen },
+                                                    set: { _ in camera.toggle(adb: devices.adb, serial: phone.serial) }))
             Button("Kirim File ke HP…") { files.choose() }
             Button("Buka Link di HP") { companion.openClipboardLinkOnPhone(serial: phone.serial) }
             if companion.isActive(serial: phone.serial) {
@@ -79,32 +76,13 @@ struct MenuContent: View {
                     companion.toggleRing(serial: phone.serial)
                 }
             }
-        }
-        if let status = files.status { Text(status) }
-        Toggle("Suara HP di Mac", isOn: $audio)
-            .onChange(of: audio) { mirror.restart() }
-        Toggle("Clipboard bersama", isOn: $clipboard)
-            .onChange(of: clipboard) { mirror.updateBackground() }
-        if let status = mirror.session?.status, !status.isEmpty {
-            Text(status)
-        }
-        Divider()
-        Menu("Pintasan keyboard") {
-            ForEach(InputView.shortcuts, id: \.key) { s in
-                Text("⌘\(s.key.uppercased())  \(s.label)")
-            }
-            Text("Klik kanan  Kembali (Back)")
-            Text("Klik tengah  Beranda (Home)")
+            Divider()
         }
         Button("Pengaturan…") {
             NSApp.activate(ignoringOtherApps: true)  // aplikasi menu bar: jendela harus dibawa ke depan
             openSettings()
         }
         .keyboardShortcut(",")
-        Button("Tentang Keconnect") {
-            NSApp.activate(ignoringOtherApps: true)
-            NSApp.orderFrontStandardAboutPanel()
-        }
         Button("Keluar") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

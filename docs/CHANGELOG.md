@@ -129,3 +129,11 @@ Catatan setiap part yang sudah selesai dan dites.
 - Android `NotificationListener`: notifikasi kategori panggilan + status berdering (`TelephonyManager.callState`) → `call.incoming` (nama/nomor dari judul); diangkat/selesai → `call.ended`. Izin `READ_PHONE_STATE`, `ANSWER_PHONE_CALLS` (diberikan Mac lewat `pm grant`, atau dari layar HP). APK versi 7.
 - Mac: notifikasi "Panggilan dari …" dengan tombol Angkat/Tolak; menu "Bunyikan HP" / "Hentikan Bunyi HP".
 - Dites: bunyikan HP saat senyap, tolak dan angkat telepon dari Mac.
+
+## Part 18 — Kamera HP untuk OBS/Zoom (30 November 2026)
+- `CameraController`: sakelar menu "Pakai Kamera HP" → sesi scrcpy `video_source=camera` (tanpa suara/kontrol) di jendela tanpa bingkai "Keconnect Kamera" (geser dari mana saja, opsi cermin & selalu di atas). Bisa jalan bersamaan dengan mirror dan sesi latar clipboard; pembersihan server sisa dipisah per jenis sesi.
+- OBS dijalankan di latar dengan kamera virtual langsung menyala (bisa dimatikan), ikut ditutup bila dibuka oleh Keconnect.
+- Pengaturan "Kamera HP": depan/belakang, 720p/1080p, 30/60 fps, cermin, selalu di atas. Perubahan membuka ulang jendela.
+- Menu dirapikan: status ringkas satu baris, sakelar suara/clipboard dan daftar pintasan pindah ke Pengaturan.
+- `docs/KAMERA-OBS.md`: panduan OBS → Zoom/Meet.
+- Dites: kamera HP tampil di Meet lewat OBS Virtual Camera.

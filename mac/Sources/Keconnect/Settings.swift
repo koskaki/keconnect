@@ -34,6 +34,7 @@ enum MirrorQuality: String, CaseIterable, Identifiable {
 /// Jendela Pengaturan (⌘, atau menu "Pengaturan…").
 struct SettingsView: View {
     @ObservedObject var mirror: MirrorController
+    @ObservedObject var camera: CameraController
     @ObservedObject var notifications: PhoneNotifications
     @AppStorage(MirrorQuality.key) private var quality = MirrorQuality.automatic.rawValue
     @AppStorage(MirrorQuality.fpsKey) private var fps = 60
@@ -42,6 +43,12 @@ struct SettingsView: View {
     @AppStorage(DeviceManager.batteryInIconKey) private var batteryInIcon = true
     @AppStorage(PhoneNotifications.soundKey) private var notificationSound = false
     @AppStorage(PhoneNotifications.enabledKey) private var notificationsEnabled = true
+    @AppStorage(CameraController.facingKey) private var cameraFacing = "back"
+    @AppStorage(CameraController.sizeKey) private var cameraSize = 1920
+    @AppStorage(CameraController.fpsKey) private var cameraFps = 30
+    @AppStorage(CameraController.mirrorKey) private var cameraMirror = false
+    @AppStorage(CameraController.onTopKey) private var cameraOnTop = false
+    @AppStorage(CameraController.obsKey) private var cameraOBS = true
     @StateObject private var login = LoginItem()  // bukan @State: macro SwiftUI tidak ada di Command Line Tools
 
     var body: some View {
@@ -59,12 +66,43 @@ struct SettingsView: View {
             .onChange(of: quality) { mirror.restart() }
             .onChange(of: fps) { mirror.restart() }
             .onChange(of: audio) { mirror.restart() }
+            Section("Kamera HP (untuk OBS/Zoom)") {
+                Picker("Kamera", selection: $cameraFacing) {
+                    Text("Belakang").tag("back")
+                    Text("Depan").tag("front")
+                }
+                Picker("Resolusi", selection: $cameraSize) {
+                    Text("720p").tag(1280)
+                    Text("1080p").tag(1920)
+                }
+                Picker("Maks fps", selection: $cameraFps) {
+                    Text("30").tag(30)
+                    Text("60").tag(60)
+                }
+                Toggle("Cerminkan gambar", isOn: $cameraMirror)
+                Toggle("Jendela kamera selalu di atas", isOn: $cameraOnTop)
+                Toggle("Nyalakan kamera virtual OBS otomatis", isOn: $cameraOBS)
+                Text("Di Zoom/Meet, pilih kamera \"OBS Virtual Camera\" sekali. Panduan: docs/KAMERA-OBS.md")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .onChange(of: cameraFacing) { camera.restart() }
+            .onChange(of: cameraSize) { camera.restart() }
+            .onChange(of: cameraFps) { camera.restart() }
+            .onChange(of: cameraMirror) { camera.restart() }
+            .onChange(of: cameraOnTop) { camera.restart() }
             Section("Umum") {
                 Toggle("Clipboard bersama", isOn: $clipboard)
                     .onChange(of: clipboard) { mirror.updateBackground() }
                 Toggle("Tampilkan baterai HP di samping ikon", isOn: $batteryInIcon)
                 Toggle("Jalankan saat login", isOn: Binding(get: { login.enabled }, set: { login.set($0) }))
                 if let error = login.error { Text(error).foregroundStyle(.red).font(.caption) }
+            }
+            Section("Pintasan di jendela layar HP") {
+                ForEach(InputView.shortcuts, id: \.key) { s in
+                    LabeledContent(s.label, value: "⌘\(s.key.uppercased())")
+                }
+                LabeledContent("Kembali (Back)", value: "Klik kanan")
+                LabeledContent("Beranda (Home)", value: "Klik tengah")
             }
             Section("Notifikasi HP") {
                 Toggle("Tampilkan notifikasi HP di Mac", isOn: $notificationsEnabled)
