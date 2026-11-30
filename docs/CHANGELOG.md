@@ -155,3 +155,8 @@ Catatan setiap part yang sudah selesai dan dites.
 - HP → Mac: Android melarang membaca clipboard di latar, jadi `ClipboardImage` memantau screenshot baru (MediaStore, folder Screenshots, 15 dtk terakhir, maks 5 MB) dan mengirimnya ke clipboard Mac. Izin `READ_MEDIA_IMAGES` diberikan Mac lewat `pm grant`.
 - Ikut sakelar Clipboard bersama; tidak memantul balik. Tip "Gambar bolak-balik" di aplikasi HP. APK versi 12.
 - Dites: screenshot Mac ditempel di HP, screenshot HP ditempel di Mac.
+
+## Part 20 — Eksperimen ditutup (30 November 2026)
+- Dikerjakan: 20b Clipboard gambar. Dilewati atas pilihan pengguna: 20a Mouse menyeberang, 20c Hotspot dari Mac, 20d SMS di Mac.
+- Pemeriksaan privasi seluruh kode: tidak ada sambungan ke internet/server (tanpa analitik, cek pembaruan, atau laporan otomatis). Semua server hanya di `127.0.0.1`; aplikasi HP hanya ke `127.0.0.1` lewat `adb reverse`. Internet hanya saat build (scrcpy-server dengan SHA-256 dipatok, pustaka Gradle).
+- README: bagian Privasi, daftar sumber dilengkapi, dan catatan dibuat bersama Claude (Anthropic) di Claude Code.
