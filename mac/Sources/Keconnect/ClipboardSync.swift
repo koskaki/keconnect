@@ -7,6 +7,8 @@ import KeconnectCore
 final class ClipboardSync {
     static let key = "sharedClipboard"
     var send: (Data) -> Void = { _ in }
+    /// Gambar (PNG/JPEG) ke HP lewat aplikasi pendamping. scrcpy hanya membawa teks.
+    var sendImage: (Data) -> Void = { _ in }
     private var lastText: String?
     private var changeCount = NSPasteboard.general.changeCount
     private var timer: Timer?
@@ -31,13 +33,38 @@ final class ClipboardSync {
         changeCount = pasteboard.changeCount  // perubahan ini dari HP, jangan dikirim balik
     }
 
+    /// Gambar dari HP (screenshot baru di HP).
+    func receivedImage(_ data: Data) {
+        guard enabled, let image = NSImage(data: data) else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.writeObjects([image])
+        changeCount = pasteboard.changeCount
+        lastText = nil
+    }
+
+    /// Gambar di clipboard Mac sebagai PNG (JPEG bila terlalu besar untuk jalur pendamping, batas 8 MB per pesan).
+    /// File yang disalin di Finder ikut membawa gambar ikon → dilewati.
+    static func imageData(_ pasteboard: NSPasteboard) -> Data? {
+        guard !(pasteboard.types ?? []).contains(.fileURL),
+              let raw = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
+              let rep = NSBitmapImageRep(data: raw) else { return nil }
+        let png = pasteboard.data(forType: .png) ?? rep.representation(using: .png, properties: [:])
+        if let png, png.count < 5 << 20 { return png }
+        return rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85]).flatMap { $0.count < 5 << 20 ? $0 : nil }
+    }
+
     private func poll() {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != changeCount else { return }
         changeCount = pasteboard.changeCount
         // Kata sandi dari pengelola sandi ditandai "concealed": jangan dikirim ke HP.
-        guard enabled, !(pasteboard.types ?? []).contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")),
-              let text = pasteboard.string(forType: .string), text != lastText else { return }
+        guard enabled, !(pasteboard.types ?? []).contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) else { return }
+        guard let text = pasteboard.string(forType: .string) else {
+            if let image = Self.imageData(pasteboard) { lastText = nil; sendImage(image) }
+            return
+        }
+        guard text != lastText else { return }
         lastText = text
         // shortcut: copy di Mac saat HP belum tersambung tidak dikirim belakangan; tambahkan antrean bila diminta.
         send(ControlMessage.setClipboard(text))

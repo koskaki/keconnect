@@ -149,3 +149,9 @@ Catatan setiap part yang sudah selesai dan dites.
 - Ikon final laptop + HP untuk Mac (`scripts/make-icons.swift`) dan Android (adaptive + monochrome).
 - Pesan error dalam bahasa awam; start aplikasi pendamping yang gagal kini dicoba ulang. Menu "Kirim Laporan Masalah…" menyimpan info perangkat + log 3 jam ke Desktop (isi notifikasi/clipboard tidak dicatat). Versi Mac 0.19.
 - Dites: wizard, tampilan Android, kontrol dari HP, putus/sambung dari HP.
+
+## Part 20b — Clipboard gambar (30 November 2026)
+- Mac → HP: `ClipboardSync` mengenali gambar di clipboard Mac (PNG, atau JPEG bila > 5 MB; file Finder dan isi "concealed" dilewati) dan mengirim `clipboard.image` lewat aplikasi pendamping (scrcpy hanya teks). HP menyimpannya di cache dan memasang clipboard berupa URI `FileProvider`.
+- HP → Mac: Android melarang membaca clipboard di latar, jadi `ClipboardImage` memantau screenshot baru (MediaStore, folder Screenshots, 15 dtk terakhir, maks 5 MB) dan mengirimnya ke clipboard Mac. Izin `READ_MEDIA_IMAGES` diberikan Mac lewat `pm grant`.
+- Ikut sakelar Clipboard bersama; tidak memantul balik. Tip "Gambar bolak-balik" di aplikasi HP. APK versi 12.
+- Dites: screenshot Mac ditempel di HP, screenshot HP ditempel di Mac.

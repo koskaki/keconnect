@@ -110,7 +110,8 @@ final class CompanionServer: ObservableObject {
         setup[id] = "menyambung…"
         _ = await shell("dumpsys deviceidle whitelist +\(Self.package)")
         _ = await shell("pm grant \(Self.package) android.permission.POST_NOTIFICATIONS")
-        for permission in ["READ_PHONE_STATE", "ANSWER_PHONE_CALLS"] {  // angkat/tolak telepon dari Mac
+        // angkat/tolak telepon dari Mac; baca foto = screenshot HP ke clipboard Mac (Android 12 ke bawah: READ_EXTERNAL_STORAGE)
+        for permission in ["READ_PHONE_STATE", "ANSWER_PHONE_CALLS", "READ_MEDIA_IMAGES", "READ_EXTERNAL_STORAGE"] {
             _ = await shell("pm grant \(Self.package) android.permission.\(permission)")
         }
         _ = await shell("cmd notification allow_listener \(Self.package)/\(Self.package).NotificationListener")  // Android 12 ke bawah: diabaikan
@@ -228,7 +229,8 @@ final class CompanionServer: ObservableObject {
         }
         guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
         guard let id = connection.phoneID else { return }
-        if message["type"] as? String == "mac.set" || message["type"] as? String == "phone.pause" {
+        if message["type"] as? String == "mac.set" || message["type"] as? String == "phone.pause"
+            || message["type"] as? String == "clipboard.image" {
             onCommand(message)
         } else if message["type"] as? String == "ring.stopped" {
             ringing.remove(id)

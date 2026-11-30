@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
             Section("Cara pakai", null) {
                 Tip("Kirim file atau link ke Mac", "Ketuk Bagikan di aplikasi mana pun, lalu pilih \"Kirim ke Mac\".")
                 Tip("Lihat layar HP di Mac", "Klik ikon Keconnect di menu bar Mac, lalu Tampilkan Layar HP.")
+                Tip("Gambar bolak-balik", "Screenshot di HP langsung bisa ditempel di Mac (Cmd+V). Gambar yang disalin di Mac bisa ditempel di HP.")
                 Tip("Cari HP", "Dari Mac pilih Bunyikan HP. HP berbunyi keras walau sedang senyap.")
             }
         }

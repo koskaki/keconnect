@@ -19,6 +19,10 @@ final class PhoneRemote {
         self.companion = companion
         companion.onCommand = { [weak self] in self?.handle($0) }
         companion.onPhoneConnected = { [weak self] in self?.last = nil; self?.push() }
+        // Clipboard gambar (Part 20b): scrcpy hanya teks, gambar lewat aplikasi pendamping.
+        mirror.clipboard.sendImage = { [weak companion] in
+            companion?.broadcast(["type": "clipboard.image", "data": $0.base64EncodedString()])
+        }
         watch = Publishers.Merge3(
             mirror.objectWillChange.map { _ in () },
             camera.objectWillChange.map { _ in () },
@@ -46,6 +50,10 @@ final class PhoneRemote {
     }
 
     private func handle(_ message: [String: Any]) {
+        if message["type"] as? String == "clipboard.image" {
+            if let text = message["data"] as? String, let data = Data(base64Encoded: text) { mirror.clipboard.receivedImage(data) }
+            return
+        }
         if message["type"] as? String == "phone.pause" {
             // Diputus dari HP: tutup layar/kamera, lalu Mac berhenti memakai HP ini (sesi latar ikut berhenti).
             if let phone = devices.phones.first(where: { $0.state == "device" }) {

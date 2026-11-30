@@ -112,7 +112,7 @@ final class MirrorController: ObservableObject {
     private var forward: Any?
     private let devices: DeviceManager
     private let files: FileSender
-    private let clipboard = ClipboardSync()
+    let clipboard = ClipboardSync()
     private var background: ScrcpySession?
     private var phonesWatch: Any?
     /// Sambungan putus saat jendela terbuka: jendela dibiarkan, sesi dicoba lagi (USB ↔ Wi-Fi) sampai batas waktu ini.

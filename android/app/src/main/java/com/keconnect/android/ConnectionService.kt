@@ -119,6 +119,7 @@ class ConnectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         instance = this
         loadPaused(this)
+        ClipboardImage.watch(this)
         intent?.getStringExtra("token")?.let {
             getSharedPreferences("keconnect", MODE_PRIVATE).edit().putString("token", it).apply()
             savePaused(this, false)  // dijalankan Mac = Mac memilih "Sambungkan lagi"
@@ -143,6 +144,7 @@ class ConnectionService : Service() {
 
     override fun onDestroy() {
         instance = null
+        ClipboardImage.unwatch(this)
         worker?.let { worker = null; it.interrupt() }
         setConnected(false)
     }
@@ -209,6 +211,7 @@ class ConnectionService : Service() {
             val message = JSONObject(line)
             val type = message.optString("type")
             if (type == "mac.state") macState = message
+            if (type == "clipboard.image") ClipboardImage.set(this, message)
             if (type.startsWith("notification.")) NotificationListener.handle(message)
             if (type.startsWith("ring.") || type.startsWith("call.")) PhoneActions.handle(this, message)
         }

@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Tahu HP sedang berdering, dan angkat/tolak telepon dari Mac. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Screenshot baru di HP → clipboard Mac (Part 20b). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <!-- Nama & ikon aplikasi pengirim notifikasi (Android 11+ menyembunyikan aplikasi lain). -->
     <!-- Kebijakan Play Store; aplikasi ini dipasang langsung oleh Mac, bukan lewat Play. -->
@@ -58,6 +61,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
