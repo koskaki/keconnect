@@ -16,3 +16,8 @@ mac/Resources/companion-version
 
 # File rilis (scripts/release.sh)
 dist/
+
+# Dokumen perencanaan (hanya lokal)
+CLAUDE.md
+PRD.md
+ROADMAP.md
