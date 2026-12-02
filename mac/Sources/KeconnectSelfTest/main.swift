@@ -123,6 +123,8 @@ do {
     cek(mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp") == "192.168.1.9:37555", "wireless debugging: port penyandingan")
     cek(mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp", name: "keconnect-ABC") == nil
         && mdnsAddress(fromServices: mdns, type: "_adb-tls-pairing._tcp", name: "adb-abc-2") == "192.168.1.9:37555", "wireless debugging: QR cocok nama")
+    cek(adbTLSAddress(fromServices: mdns, serial: "abc") == "192.168.1.90:41000" && adbTLSAddress(fromServices: mdns, serial: "xyz") == nil,
+        "wireless: cari HP lewat nomor seri, bukan IP")
     let kenal = ["abc123": "192.168.1.9"]
     cek(phoneID(adbSerial: "abc123", known: kenal) == "abc123", "HP saya: USB")
     cek(phoneID(adbSerial: "192.168.1.9:5555", known: kenal) == "abc123", "HP saya: Wi-Fi 5555")

@@ -77,6 +77,16 @@ public func mdnsAddress(fromServices output: String, type: String, ip: String? =
     return nil
 }
 
+/// Alamat Wireless debugging HP dicari lewat nomor seri (nama layanan `adb-<seri>-…`), jadi tetap ketemu walau IP berubah karena pindah Wi-Fi.
+public func adbTLSAddress(fromServices output: String, serial: String) -> String? {
+    for line in output.split(separator: "\n") {
+        let parts = line.split(separator: "\t").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 3, parts[1].hasPrefix("_adb-tls-connect._tcp"), parts[0].hasPrefix("adb-\(serial)-") else { continue }
+        return parts[2]
+    }
+    return nil
+}
+
 /// Nomor seri asli HP dari serial adb, agar USB, ip:5555, dan Wireless debugging dikenali sebagai HP yang sama.
 /// `known` = nomor seri → IP Wi-Fi terakhir. Tidak dikenali → serial adb apa adanya.
 public func phoneID(adbSerial serial: String, known: [String: String]) -> String {

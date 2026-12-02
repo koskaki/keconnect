@@ -154,23 +154,24 @@ final class DeviceManager: ObservableObject {
                 if self.phones.contains(where: { $0.serial == address && $0.state != "device" }) {
                     _ = await self.adb.run(["disconnect", address])
                 }
+                var target = address
                 var result = await self.adb.run(["connect", address])
                 if !result.output.contains("connected to"),
-                   let tls = mdnsAddress(fromServices: await self.adb.run(["mdns", "services"]).output,
-                                         type: "_adb-tls-connect._tcp", ip: ip) {
+                   let tls = adbTLSAddress(fromServices: await self.adb.run(["mdns", "services"]).output, serial: usbSerial) {
+                    // HP pindah jaringan → IP berubah; dicari lewat nomor seri, bukan IP lama.
+                    target = tls
                     result = await self.adb.run(["connect", tls])
-                    if result.output.contains("connected to") { self.wirelessStatus = nil; break }
                 }
                 if result.output.contains("connected to") {
                     // IP bisa saja sudah dipakai HP orang lain di jaringan yang sama (DHCP) → pastikan ini HP kita.
-                    let id = await self.adb.run(["-s", address, "shell", "getprop ro.serialno"])
+                    let id = await self.adb.run(["-s", target, "shell", "getprop ro.serialno"])
                     // Hanya putus bila nomor seri terbaca dan jelas berbeda (gagal baca = belum bisa dipastikan, biarkan).
                     if !id.ok || id.output.trimmingCharacters(in: .whitespacesAndNewlines) == usbSerial {
                         self.wirelessStatus = nil
                         break
                     }
                     log.warning("Perangkat di \(address, privacy: .public) bukan HP yang dikenal, diputus")
-                    _ = await self.adb.run(["disconnect", address])
+                    _ = await self.adb.run(["disconnect", target])
                     self.wirelessStatus = "Tidak ada HP. Colok kabel sekali."
                     delay = min(delay * 2, 10)
                     continue
